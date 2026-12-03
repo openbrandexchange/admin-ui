@@ -17,7 +17,8 @@ const VARIANTS: Record<Variant, string> = {
 
 export function buttonClass(variant: Variant = 'secondary', size: 'sm' | 'md' = 'md') {
   return cx(
-    'inline-flex items-center justify-center gap-2 rounded-control font-medium transition-colors select-none',
+    // A press is felt (a slight scale) and every state change is a transition of named properties, never `all`.
+    'inline-flex items-center justify-center gap-2 rounded-control font-medium transition-[color,background-color,border-color,scale] duration-150 select-none active:scale-[0.96]',
     'disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap',
     size === 'sm' ? 'h-8 px-2.5 text-sm' : 'h-10 px-4 text-sm',
     VARIANTS[variant],
@@ -177,7 +178,7 @@ export function Segmented<T extends string>({ value, onChange, options, label }:
           role="radio"
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
-          className={cx('h-8 rounded-md px-3 text-sm font-medium', value === o.value ? 'bg-accent text-accent-contrast' : 'text-stone-700 hover:bg-stone-100')}
+          className={cx('h-8 rounded-md px-3 text-sm font-medium transition-[color,background-color] duration-150', value === o.value ? 'bg-accent text-accent-contrast' : 'text-stone-700 hover:bg-stone-100')}
         >
           {o.label}
         </button>

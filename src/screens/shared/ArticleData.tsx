@@ -9,6 +9,8 @@ import { countryName } from '../../lib/format'
 import { localized } from '../../lib/localized'
 import { careByCategory, nameIn, normaliseMaterials, type Term } from '../../lib/materials'
 import { humanize } from '../../lib/prefs'
+import { swatchHex } from '../../lib/swatch'
+import { Swatch } from '../../ui/media'
 import { certificationName, FEATURE_KEYS, FEATURES, FOOTWEAR_PARTS, type CareCategory, type MeasurementKey } from '../../lib/vocab'
 
 /** The fields both a protocol Product and a stored ProductInput have. */
@@ -279,7 +281,13 @@ export function SizesTable({ rows, colourName, caption, actions, measurements = 
           {rows.map((r) => (
             <tr key={r.key}>
               <td className={td}>
-                {colourName(r.color.code)} <span className="text-xs text-stone-500">{r.color.code}</span>
+                <span className="inline-flex items-center gap-2">
+                  {/* The brand's own colour, when the node sends it (color.hex). */}
+                  {swatchHex(r.color.hex) && <Swatch hex={swatchHex(r.color.hex)!} size="xs" />}
+                  <span>
+                    {colourName(r.color.code)} <span className="text-xs text-stone-500">{r.color.code}</span>
+                  </span>
+                </span>
               </td>
               {families && <td className={td}>{r.color.family ? t(`enum.colourFamily.${r.color.family}`, { defaultValue: humanize(r.color.family) }) : ''}</td>}
               <td className={`${td} whitespace-nowrap`}>

@@ -28,6 +28,7 @@ import { defaultVariantId } from '../lib/validate'
 import { labelWarnings, measurementsFrom, parseCertifications, parseFeature, parseFootwear, type FeatureValue } from '../lib/article'
 import { COLOUR_FAMILIES, MEASUREMENTS } from '../lib/vocab'
 import { showroomBranding, showroomImages, showroomPackshot, type MockImage } from './showroom'
+import { MOCK_HOSTED_BY } from './colours'
 
 export const DEMO = {
   admin: { email: 'admin@maison-noor.example', password: 'noor-admin-2026' },
@@ -71,6 +72,8 @@ export interface MockDb {
   selections: Record<string, string[]>
   /** Branding images (Appearance): login background, start page blocks. */
   images: MockImage[]
+  /** Who runs this (demo) installation: `branding.hosted_by`, for the footer. null: the node does not say. */
+  hostedBy?: { name: string; url?: string | null } | null
 }
 
 const STORAGE = 'obx.mock.v5'
@@ -139,6 +142,7 @@ function emptyDb(): MockDb {
     events: [],
     selections: {},
     images: [],
+    hostedBy: { ...MOCK_HOSTED_BY },
   }
 }
 

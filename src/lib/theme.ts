@@ -230,7 +230,7 @@ export function loadFont(font: PortalFont): Promise<unknown> {
 const applied = new WeakMap<HTMLElement, string[]>()
 
 /** Set the theme's variables on `el` (and remove the ones of a previous theme). */
-export function applyTheme(el: HTMLElement, theme: ResolvedTheme) {
+export function applyTheme(el: HTMLElement, theme: Pick<ResolvedTheme, 'scheme' | 'vars' | 'headingFont' | 'bodyFont'>) {
   for (const k of applied.get(el) ?? []) if (!(k in theme.vars)) el.style.removeProperty(k)
   for (const [k, v] of Object.entries(theme.vars)) el.style.setProperty(k, v)
   applied.set(el, Object.keys(theme.vars))
@@ -238,6 +238,58 @@ export function applyTheme(el: HTMLElement, theme: ResolvedTheme) {
   el.style.colorScheme = theme.scheme
   void loadFont(theme.headingFont)
   void loadFont(theme.bodyFont)
+}
+
+// ---------------------------------------------------------------- remembered look (no flash on load)
+
+// The look last shown in this browser, per area (the retailer portal and the brand admin look
+// different). main.tsx applies it before anything renders, so a reload or a returning visitor
+// never sees the default colours and fonts first. Only what applyTheme sets is kept.
+export type ThemeArea = 'portal' | 'admin'
+interface RememberedLook {
+  scheme: Scheme
+  vars: Record<string, string>
+  headingFont: PortalFont
+  bodyFont: PortalFont
+  title?: string
+  favicon?: string | null
+}
+const lookKey = (area: ThemeArea) => `obx.look.${area}`
+
+export function rememberLook(area: ThemeArea, theme: ResolvedTheme, title?: string, favicon?: string | null) {
+  try {
+    const look: RememberedLook = { scheme: theme.scheme, vars: theme.vars, headingFont: theme.headingFont, bodyFont: theme.bodyFont, title, favicon: favicon ?? null }
+    localStorage.setItem(lookKey(area), JSON.stringify(look))
+  } catch {
+    /* private mode or a full store: the next load starts in the default look */
+  }
+}
+
+/** The remembered look of an area, or null when there is none (or it is not what this version wrote). */
+export function rememberedLook(area: ThemeArea): RememberedLook | null {
+  try {
+    const look = JSON.parse(localStorage.getItem(lookKey(area)) ?? 'null') as Partial<RememberedLook> | null
+    if (!look || typeof look !== 'object' || (look.scheme !== 'light' && look.scheme !== 'dark') || !look.vars || typeof look.vars !== 'object') return null
+    const vars: Record<string, string> = {}
+    for (const [k, v] of Object.entries(look.vars)) if (/^--[\w-]+$/.test(k) && typeof v === 'string' && v.length < 300) vars[k] = v
+    return {
+      scheme: look.scheme,
+      vars,
+      headingFont: pick(look.headingFont, FONT_IDS, 'system'),
+      bodyFont: pick(look.bodyFont, FONT_IDS, 'system'),
+      title: typeof look.title === 'string' ? look.title : undefined,
+      favicon: typeof look.favicon === 'string' ? look.favicon : null,
+    }
+  } catch {
+    return null
+  }
+}
+
+/** Before the first render: put the remembered look on the document (and start loading its fonts). */
+export function applyRememberedLook(area: ThemeArea, el: HTMLElement = document.documentElement): RememberedLook | null {
+  const look = rememberedLook(area)
+  if (look) applyTheme(el, look)
+  return look
 }
 
 /** Contrast problems of chosen colours, for the editor's warnings (WCAG AA, 4.5:1 for text). */

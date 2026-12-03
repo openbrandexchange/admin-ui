@@ -2,7 +2,9 @@ import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { LANGUAGES, isLang } from '../i18n/languages'
 import { setLanguage } from '../i18n'
-import { sessionQuery, useUpdateMe } from '../queries/session'
+import type { HostedBy } from '../api/types'
+import { webUrl } from '../lib/swatch'
+import { sessionQuery, useKnownBranding, useUpdateMe } from '../queries/session'
 import { IconGlobe } from '../ui/icons'
 import { cx } from '../ui/controls'
 
@@ -23,7 +25,8 @@ export function LanguageSwitcher({ className }: { className?: string }) {
           await setLanguage(lang)
           if (session.data?.authenticated) updateMe.mutate({ language: lang })
         }}
-        className="appearance-none bg-transparent pr-1 font-medium text-stone-700 hover:text-stone-900 cursor-pointer"
+        // As wide as the chosen language (where the browser can), not as the longest name in the list.
+        className="cursor-pointer appearance-none bg-transparent pr-1 font-medium text-stone-700 transition-colors field-sizing-content hover:text-stone-900"
         data-testid="language-switcher"
       >
         {LANGUAGES.map((l) => (
@@ -36,22 +39,44 @@ export function LanguageSwitcher({ className }: { className?: string }) {
   )
 }
 
-/** The only place the project name appears to users: a small footer badge. */
-export function WorksWithBadge() {
+/**
+ * The footer line: the project's name, and who runs this installation when the node says so
+ * (`branding.hosted_by`): "Open Brand Exchange · hosted by <name>". The only place the project
+ * name appears to users. No provider is ever assumed: without `hosted_by` the name stands alone.
+ */
+export function WorksWithBadge({ hostedBy }: { hostedBy?: HostedBy | null }) {
   const { t } = useTranslation()
+  // The admin and the Appearance preview do not carry it themselves: the public branding does.
+  const known = useKnownBranding()
+  const host = hostedBy ?? known?.hosted_by
+  const name = typeof host?.name === 'string' ? host.name.trim() : ''
+  const url = webUrl(host?.url)
+  const link = 'inline-flex min-h-6 items-center gap-1.5 rounded-sm underline-offset-4 hover:text-stone-800 hover:underline'
+  const newTab = <span className="sr-only"> ({t('common.opensInNewTab')})</span>
   return (
-    <a
-      href="https://openbrandexchange.com"
-      target="_blank"
-      rel="noopener noreferrer"
-      className="inline-flex items-center gap-1.5 rounded-full border border-stone-200 bg-white px-2.5 py-1 text-[11px] text-stone-500 hover:text-stone-700"
-    >
-      <svg width="12" height="12" viewBox="0 0 32 32" aria-hidden="true">
-        <rect width="32" height="32" rx="8" fill="currentColor" />
-        <path d="M9 16h14M16 9v14" stroke="white" strokeWidth="3" strokeLinecap="round" />
-      </svg>
-      {t('common.worksWith')}
-    </a>
+    <p className="flex flex-wrap items-center justify-center gap-x-1.5 text-xs text-stone-500" data-testid="powered-by">
+      <a href="https://openbrandexchange.com" target="_blank" rel="noopener noreferrer" className={link}>
+        <svg width="12" height="12" viewBox="0 0 32 32" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="currentColor" />
+          <path d="M9 16h14M16 9v14" stroke="var(--obx-bg, white)" strokeWidth="3" strokeLinecap="round" />
+        </svg>
+        Open Brand Exchange
+        {newTab}
+      </a>
+      {name && (
+        <>
+          <span aria-hidden="true">·</span>
+          {url ? (
+            <a href={url} target="_blank" rel="noopener noreferrer" className={link}>
+              {t('common.hostedBy', { name })}
+              {newTab}
+            </a>
+          ) : (
+            <span className="inline-flex min-h-6 items-center">{t('common.hostedBy', { name })}</span>
+          )}
+        </>
+      )}
+    </p>
   )
 }
 

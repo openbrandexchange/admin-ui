@@ -26,7 +26,7 @@ export function AdminShell() {
   // The admin keeps the default look (light, system fonts) in the brand's primary colour.
   const primary = settings.data?.branding?.theme?.colors?.primary ?? settings.data?.branding?.accent_color
   const theme = useResolvedTheme(null, primary)
-  useApplyBranding(theme, name ? `${name} · ${t('admin.title')}` : t('admin.title'), settings.data?.branding?.favicon_url)
+  useApplyBranding(theme, name ? `${name} · ${t('admin.title')}` : t('admin.title'), settings.data?.branding?.favicon_url, { known: settings.isSuccess, area: 'admin' })
   const pendingCount = pending.data?.pages[0]?.items.length ?? 0
 
   const links: { to: string; label: string; icon: ReactNode; exact?: boolean; badge?: number }[] = [

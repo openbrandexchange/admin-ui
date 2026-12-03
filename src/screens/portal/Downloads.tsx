@@ -2,9 +2,10 @@ import { useTranslation } from 'react-i18next'
 import type { DownloadJob } from '../../api/types'
 import { formatBytes, formatDate, formatRelative } from '../../lib/format'
 import { useDownloadJobs } from '../../queries/portal'
-import { Badge, Loading } from '../../ui/controls'
+import { Badge, Loading, cx } from '../../ui/controls'
 import { EmptyState, ErrorNote } from '../../ui/feedback'
 import { DownloadButton } from './DownloadTools'
+import { PAGE_TITLE, READING_COLUMN } from '../../shell/layout'
 
 const TONE: Record<DownloadJob['status'], 'neutral' | 'blue' | 'green' | 'red'> = {
   queued: 'neutral',
@@ -20,9 +21,9 @@ export function DownloadsScreen() {
   const jobs = useDownloadJobs()
   const lang = i18n.language
   return (
-    <div className="space-y-6">
+    <div className={cx(READING_COLUMN, 'space-y-6')}>
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{t('portal.jobs.title')}</h1>
+        <h1 className={PAGE_TITLE}>{t('portal.jobs.title')}</h1>
         <p className="mt-1 max-w-prose text-sm text-stone-600">{t('portal.jobs.intro')}</p>
       </div>
       {jobs.isPending ? (
@@ -32,7 +33,7 @@ export function DownloadsScreen() {
       ) : jobs.data.items.length === 0 ? (
         <EmptyState title={t('portal.jobs.emptyTitle')}>{t('portal.jobs.empty')}</EmptyState>
       ) : (
-        <ul className="divide-y divide-stone-100 rounded-xl border border-stone-200 bg-white">
+        <ul className="card divide-y divide-stone-100 overflow-hidden">
           {jobs.data.items.map((j) => {
             const pct = j.progress.total ? Math.round((j.progress.done / j.progress.total) * 100) : null
             return (
@@ -41,7 +42,7 @@ export function DownloadsScreen() {
                   <p className="text-sm font-medium">
                     {t(`portal.jobs.source.${j.source}`)} · {t(`portal.variant.${j.variant}`)}
                   </p>
-                  <p className="text-xs text-stone-500">
+                  <p className="text-xs text-stone-500 tabular-nums">
                     {formatRelative(j.created_at, lang)}
                     {j.files != null && ` · ${t('portal.tile.images', { count: j.files })}`}
                     {j.bytes != null && ` · ${formatBytes(j.bytes, lang)}`}
@@ -49,7 +50,7 @@ export function DownloadsScreen() {
                   </p>
                   {(j.status === 'running' || j.status === 'queued') && (
                     <div className="h-1.5 w-full max-w-sm overflow-hidden rounded-full bg-stone-100" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct ?? undefined} aria-label={t('portal.jobs.progress')}>
-                      <div className="h-full bg-accent transition-all" style={{ width: `${pct ?? 5}%` }} />
+                      <div className="h-full rounded-full bg-accent transition-[width] duration-500 ease-out" style={{ width: `${pct ?? 5}%` }} />
                     </div>
                   )}
                   {j.error && <p className="text-xs text-red-700">{j.error}</p>}

@@ -6,9 +6,11 @@ import type { Asset, PortalProductSummary } from '../../api/types'
 import { localized } from '../../lib/localized'
 import { humanize } from '../../lib/prefs'
 import { portalProductQuery } from '../../queries/portal'
-import { Button, Loading, buttonClass, cx } from '../../ui/controls'
+import { swatchHex } from '../../lib/swatch'
+import { Button, buttonClass, cx } from '../../ui/controls'
 import { Dialog, ErrorNote } from '../../ui/feedback'
 import { IconCheck, IconImage, IconPlus } from '../../ui/icons'
+import { FadeImg, Skeleton, Swatch } from '../../ui/media'
 import { SizesTable } from '../shared/ArticleData'
 import { byColour } from './Gallery'
 
@@ -28,7 +30,9 @@ function QuickViewBody({ summary, name, selected, onToggle, onClose }: { summary
   const lang = i18n.language
   const product = useQuery(portalProductQuery(summary.id))
   const groups = product.data ? byColour(product.data.assets) : new Map<string, Asset[]>()
-  const codes = [...groups.keys()]
+  // Until the article's detail is here the grid's own summary already names the colours (those
+  // with an image), so the colour buttons stand from the first frame and nothing jumps.
+  const codes = product.data ? [...groups.keys()] : summary.colors.filter((c) => c.thumb_url).map((c) => c.code)
   const [colour, setColour] = useState<string | null>(null)
   const current = colour ?? codes[0] ?? ''
   const images = groups.get(current) ?? []
@@ -36,8 +40,11 @@ function QuickViewBody({ summary, name, selected, onToggle, onClose }: { summary
   const image = images[Math.min(active, Math.max(0, images.length - 1))]
   const colourName = (code: string) => {
     const v = product.data?.variants.find((x) => x.color.code === code)
-    return (v && localized(v.color.name, lang)) || code || t('portal.product.allColours')
+    const s = summary.colors.find((x) => x.code === code)
+    return (v && localized(v.color.name, lang)) || (s && localized(s.name, lang)) || code || t('portal.product.allColours')
   }
+  // The brand's own colour, when the node sends it.
+  const colourHex = (code: string) => swatchHex(summary.colors.find((x) => x.code === code)?.hex) ?? swatchHex(product.data?.variants.find((x) => x.color.code === code)?.color.hex)
   const rows = [...(product.data?.variants ?? [])].sort((a, b) => a.color.code.localeCompare(b.color.code)).map((v) => ({ ...v, key: v.id, ean: v.gtin_original ?? v.gtin ?? null }))
   const facts = [
     summary.brand.name,
@@ -45,33 +52,35 @@ function QuickViewBody({ summary, name, selected, onToggle, onClose }: { summary
     summary.season,
     summary.collection,
   ].filter(Boolean)
+  // The image shown first is the grid's own thumbnail; the large one replaces it once loaded.
+  const src = image?.renditions.web.url ?? (!colour || colour === summary.colors[0]?.code ? summary.thumb_url : summary.colors.find((c) => c.code === colour)?.thumb_url) ?? null
+  const placeholder = (
+    <div className="grid size-full place-items-center text-stone-400">
+      <IconImage size={36} />
+    </div>
+  )
+  // More images than colours: the colour in view will have a strip of thumbnails. Its room is
+  // kept while the detail loads.
+  const strip = product.isPending ? summary.image_count > Math.max(1, summary.colors.length) : images.length > 1
 
   return (
     <div className="grid @container md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
       <div className="space-y-3 bg-[var(--img-bg)] p-3 md:p-4">
         <div className="relative aspect-[4/5] overflow-hidden">
-          {image ? (
-            <img src={image.renditions.web.url} alt={localized(image.alt_text, lang) || `${summary.style_number} ${colourName(current)} ${image.position}`} className="product-img size-full" />
-          ) : summary.thumb_url ? (
-            <img src={summary.thumb_url} alt="" className="product-img size-full" />
-          ) : (
-            <div className="grid size-full place-items-center text-stone-400">
-              <IconImage size={36} />
-            </div>
-          )}
+          {src ? <FadeImg src={src} alt={image ? localized(image.alt_text, lang) || `${summary.style_number} ${colourName(current)} ${image.position}` : ''} fallback={placeholder} className="product-img size-full" /> : placeholder}
         </div>
-        {images.length > 1 && (
-          <ul className="flex gap-2 overflow-x-auto scrollbar-none" aria-label={t('portal.product.images')}>
+        {strip && (
+          <ul className="flex h-16 gap-2 overflow-x-auto scrollbar-none" aria-label={t('portal.product.images')}>
             {images.map((a, i) => (
-              <li key={a.id}>
+              <li key={a.id} className="shrink-0">
                 <button
                   type="button"
                   onClick={() => setActive(i)}
                   aria-label={t('portal.product.showImage', { n: a.position })}
                   aria-current={i === active}
-                  className={cx('block size-16 overflow-hidden border-2', i === active ? 'border-stone-900' : 'border-transparent opacity-80 hover:opacity-100')}
+                  className={cx('block size-16 overflow-hidden border-2 transition-[opacity,border-color] duration-150', i === active ? 'border-stone-900' : 'border-transparent opacity-80 hover:opacity-100')}
                 >
-                  <img src={a.renditions.thumb.url} alt="" loading="lazy" className="product-img size-full" />
+                  <FadeImg src={a.renditions.thumb.url} alt="" loading="lazy" className="product-img size-full" />
                 </button>
               </li>
             ))}
@@ -80,7 +89,7 @@ function QuickViewBody({ summary, name, selected, onToggle, onClose }: { summary
       </div>
       <div className="flex min-w-0 flex-col gap-5 p-5 md:p-7">
         <div className="space-y-2 pe-10">
-          <p className="text-sm text-stone-500 tabular">{summary.style_number}</p>
+          <p className="text-sm text-stone-500 tabular-nums">{summary.style_number}</p>
           <p className="display text-3xl text-stone-900" aria-hidden="true">
             {name}
           </p>
@@ -90,25 +99,39 @@ function QuickViewBody({ summary, name, selected, onToggle, onClose }: { summary
           <div className="space-y-2">
             <p className="text-sm font-medium text-stone-800">{t('portal.product.colours')}</p>
             <div className="flex flex-wrap gap-2">
-              {codes.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  aria-pressed={c === current}
-                  onClick={() => {
-                    setColour(c)
-                    setActive(0)
-                  }}
-                  className={cx('h-9 rounded-full border px-3.5 text-sm', c === current ? 'border-stone-900 bg-stone-900 text-white' : 'border-stone-300 bg-white text-stone-800 hover:border-stone-500')}
-                >
-                  {colourName(c)}
-                </button>
-              ))}
+              {codes.map((c) => {
+                const hex = colourHex(c)
+                return (
+                  <button
+                    key={c}
+                    type="button"
+                    aria-pressed={c === current}
+                    onClick={() => {
+                      setColour(c)
+                      setActive(0)
+                    }}
+                    className={cx(
+                      'inline-flex h-9 items-center gap-2 rounded-full border text-sm transition-[color,background-color,border-color,scale] duration-150 active:scale-[0.96]',
+                      hex ? 'pr-3.5 pl-2.5' : 'px-3.5',
+                      c === current ? 'border-stone-900 bg-stone-900 text-white' : 'border-stone-300 bg-white text-stone-800 hover:border-stone-500',
+                    )}
+                  >
+                    {hex && <Swatch hex={hex} size="sm" onDark={c === current} />}
+                    {colourName(c)}
+                  </button>
+                )
+              })}
             </div>
           </div>
         )}
         {product.isPending ? (
-          <Loading />
+          // About the room the text and the sizes will take, so the dialog does not grow when they arrive.
+          <div className="space-y-3" role="status" aria-label={t('common.loading')}>
+            <Skeleton className="h-3 w-full" />
+            <Skeleton className="h-3 w-5/6" />
+            <Skeleton className="h-3 w-2/3" />
+            <Skeleton className="h-36 w-full rounded-lg" />
+          </div>
         ) : product.isError ? (
           <ErrorNote error={product.error} onRetry={() => void product.refetch()} />
         ) : (

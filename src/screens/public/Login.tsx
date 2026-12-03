@@ -25,17 +25,25 @@ export function LoginScreen() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
 
-  if (session.data?.authenticated && !login.isPending) {
-    return <Navigate to={search.redirect ?? (session.data.user?.role === 'admin' ? '/admin' : '/')} replace />
-  }
+  // Signed in: on to the portal. The page stays as it is until the portal is there (its code may
+  // still be loading), instead of going blank for that moment.
+  const leaving = !!session.data?.authenticated && !login.isPending
+  const onward = leaving && <Navigate to={search.redirect ?? (session.data?.user?.role === 'admin' ? '/admin' : '/')} replace />
 
   const { heading, intro } = loginTexts(branding.data, title.full, i18n.language, t)
   const demo = demoOf(branding.data)
   // A demo portal has no accounts with passwords: only the one-click sign-in.
-  if (demo) return <DemoSignIn demo={demo} />
+  if (demo)
+    return (
+      <>
+        {onward}
+        <DemoSignIn demo={demo} />
+      </>
+    )
 
   return (
     <>
+      {onward}
       <PublicCard title={heading} intro={intro}>
         <form
           className="space-y-4"
@@ -57,7 +65,7 @@ export function LoginScreen() {
           <TextField label={t('fields.email')} type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
           <TextField label={t('fields.password')} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
           <ErrorNote error={login.error} />
-          <Button type="submit" variant="primary" className="w-full" loading={login.isPending}>
+          <Button type="submit" variant="primary" className="w-full" loading={login.isPending || leaving}>
             {t('login.submit')}
           </Button>
           <p className="text-center text-sm">

@@ -4,10 +4,12 @@ import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { localized } from '../../lib/localized'
 import { portalProductQuery, useClearSelection, useSelection, useSetSelection, useViewer } from '../../queries/portal'
-import { Button, Loading } from '../../ui/controls'
+import { Button, Loading, cx } from '../../ui/controls'
 import { ConfirmButton, EmptyState, ErrorNote, Notice } from '../../ui/feedback'
 import { IconDownload, IconImage, IconTrash } from '../../ui/icons'
 import { BackgroundZipDialog, CsvButton, DownloadButton, VariantHelp, VariantPicker, useVariant } from './DownloadTools'
+import { PAGE_TITLE, READING_COLUMN } from '../../shell/layout'
+import { FadeImg, Skeleton } from '../../ui/media'
 
 const SHOW_STEP = 48
 
@@ -31,11 +33,11 @@ export function SelectionScreen() {
   const tooBig = images > syncMax
 
   return (
-    <div className="space-y-6">
+    <div className={cx(READING_COLUMN, 'space-y-6')}>
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{t('portal.selection.title')}</h1>
-          <p className="text-sm text-stone-600">{t('portal.selection.summary', { count: ids.length, images })}</p>
+        <div className="space-y-1">
+          <h1 className={PAGE_TITLE}>{t('portal.selection.title')}</h1>
+          <p className="text-sm text-stone-600 tabular-nums">{t('portal.selection.summary', { count: ids.length, images })}</p>
         </div>
         {ids.length > 0 && (
           <ConfirmButton
@@ -88,26 +90,34 @@ export function SelectionScreen() {
             {tooBig && <Notice>{t('portal.selection.tooBig', { max: syncMax })}</Notice>}
           </div>
 
-          <ul className="divide-y divide-stone-100 rounded-xl border border-stone-200 bg-white">
+          <ul className="card divide-y divide-stone-100 overflow-hidden">
             {ids.slice(0, shown).map((id, i) => {
               const p = products[i]?.data
               return (
-                <li key={id} className="flex items-center gap-4 px-4 py-3">
-                  <div className="size-14 shrink-0 overflow-hidden rounded-md bg-stone-100">
-                    {p?.assets[0] ? <img src={p.assets[0].renditions.thumb.url} alt="" className="size-full object-contain" loading="lazy" /> : <IconImage className="m-4 text-stone-400" />}
+                // Every row is two lines high from the start: the list keeps its height while the articles load one by one.
+                <li key={id} className="flex h-20 items-center gap-4 px-4">
+                  <div className="img-frame grid size-14 shrink-0 place-items-center overflow-hidden text-stone-400">
+                    {p?.assets[0] ? <FadeImg src={p.assets[0].renditions.thumb.url} alt="" className="size-full object-contain" loading="lazy" fallback={<IconImage />} /> : p ? <IconImage /> : null}
                   </div>
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 flex-1 space-y-1">
                     {p ? (
-                      <Link to="/products/$id" params={{ id }} className="block truncate font-medium hover:underline">
-                        <span className="mr-2 font-mono text-xs text-stone-500">{p.style_number}</span>
-                        {localized(p.name, i18n.language)}
-                      </Link>
+                      <>
+                        <Link to="/products/$id" params={{ id }} className="block truncate text-sm font-medium text-stone-900 hover:underline hover:underline-offset-4">
+                          <span className="mr-2 text-xs font-normal text-stone-500 tabular-nums">{p.style_number}</span>
+                          {localized(p.name, i18n.language)}
+                        </Link>
+                        <p className="text-xs text-stone-500 tabular-nums">{t('portal.tile.images', { count: p.assets.length })}</p>
+                      </>
+                    ) : products[i]?.isError ? (
+                      <span className="text-sm text-stone-500">{t('portal.selection.unavailable')}</span>
                     ) : (
-                      <span className="text-sm text-stone-500">{products[i]?.isError ? t('portal.selection.unavailable') : t('common.loading')}</span>
+                      <span role="status" aria-label={t('common.loading')} className="block space-y-2.5 py-1">
+                        <Skeleton className="h-3 w-56 max-w-full" />
+                        <Skeleton className="h-2.5 w-20" />
+                      </span>
                     )}
-                    {p && <p className="text-xs text-stone-500">{t('portal.tile.images', { count: p.assets.length })}</p>}
                   </div>
-                  <Button size="sm" variant="ghost" onClick={() => setSelection.mutate(ids.filter((x) => x !== id))} aria-label={t('portal.selection.remove', { name: p?.style_number ?? id })}>
+                  <Button size="sm" variant="ghost" className="size-10" onClick={() => setSelection.mutate(ids.filter((x) => x !== id))} aria-label={t('portal.selection.remove', { name: p?.style_number ?? id })}>
                     <IconTrash size={16} />
                   </Button>
                 </li>

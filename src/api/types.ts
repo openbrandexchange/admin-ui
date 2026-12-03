@@ -9,7 +9,16 @@ export type ErrorCode = S['ErrorCode']
 export type LocalizedText = S['LocalizedText']
 export type Session = S['Session']
 export type User = S['User']
-export type PublicBranding = S['PublicBranding']
+/**
+ * Who runs this installation, for the footer ("Open Brand Exchange · hosted by <name>").
+ * Additive to spec 0.3.1 and optional: a node that does not send it shows the project name
+ * only. `url` is linked only when it is an http(s) address.
+ */
+export interface HostedBy {
+  name: string
+  url?: string | null
+}
+export type PublicBranding = S['PublicBranding'] & { hosted_by?: HostedBy | null }
 export type SetupInput = S['SetupInput']
 export type Settings = S['Settings']
 export type AdminProductSummary = S['AdminProductSummary']
@@ -54,19 +63,28 @@ export type WebhookDelivery = S['WebhookDelivery']
 export type DownloadEvent = S['DownloadEvent']
 export type DownloadKind = S['DownloadKind']
 export type Stats = S['Stats']
-export type PortalViewer = S['PortalViewer']
-export type PortalProductSummary = S['PortalProductSummary']
-export type Facets = S['Facets']
-export type FacetValue = S['FacetValue']
+export type PortalBranding = S['PortalBranding'] & { hosted_by?: HostedBy | null }
+export type PortalViewer = Omit<S['PortalViewer'], 'branding'> & { branding: PortalBranding }
+/**
+ * The colour itself, `#RGB` or `#RRGGBB`, from the brand's palette or ERP colour table.
+ * Additive to spec 0.3.1 and optional: without it (or with anything that is not a hex colour)
+ * the UI shows the colour's image or name as before.
+ */
+export interface WithHex {
+  hex?: string | null
+}
+export type PortalProductSummary = Omit<S['PortalProductSummary'], 'colors'> & { colors: (S['PortalProductSummary']['colors'][number] & WithHex)[] }
+export type FacetValue = S['FacetValue'] & WithHex
+export type Facets = { [K in keyof S['Facets']]: FacetValue[] }
 export type Selection = S['Selection']
 export type DownloadJob = S['DownloadJob']
 export type DownloadJobInput = S['DownloadJobInput']
 export type GtinLookupResult = S['GtinLookupResult']
 export type Brand = S['Brand']
 export type Product = S['Product']
-export type Variant = S['Variant']
+export type Variant = S['Variant'] & { color: Color }
 export type Asset = S['Asset']
-export type Color = S['Color']
+export type Color = S['Color'] & WithHex
 
 /** A product as the protocol returns it: variants and assets embedded. */
 export type ProductDetail = Product & { variants: Variant[]; assets: Asset[] }

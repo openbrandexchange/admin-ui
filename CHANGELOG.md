@@ -6,6 +6,31 @@ Each release on GitHub has `obx-admin-ui-<version>.tar.gz` and `.zip` (the stati
 
 ## Unreleased
 
+The retailer portal, steadier and tighter. Two additive members a node may send (neither is in the spec yet; a node that sends neither sees no difference): a colour's own `hex`, and `branding.hosted_by`.
+
+### Added
+
+- **Real colour swatches.** When a node sends a colour's `hex` (`#RGB` or `#RRGGBB`, from the brand's palette or ERP colour table) the portal shows a round swatch in that colour: on the article tile (instead of a zoomed-in piece of the photograph), beside the colour name in the colour filter and on its chip, as the colour choice on the article page (when every colour has one) and in the quick view, and in the sizes table. Read from `PortalProductSummary.colors[].hex`, `FacetValue.hex` (colour facet) and `Color.hex`. Without it, or with anything that is not a hex colour, the image or the name is shown as before.
+- **Footer: "Open Brand Exchange · hosted by <name>".** `branding.hosted_by` (`{ name, url? }` in the public branding and the portal viewer) names who runs the installation, in the footer of the portal, the public pages and the brand admin. `url` is linked only when it is an `http(s)` address. Without the member the footer shows the project name only; the UI never assumes a host. New text `common.hostedBy` in all 25 languages; `common.worksWith` is gone (the footer now shows the project's name as it is).
+- `e2e/stability.spec.ts` measures layout shifts in a real browser: pages load without moving, a filter keeps the reader's place, the first selected article moves nothing.
+
+### Changed
+
+- **A narrower page.** The portal's header, pages and footer share one column of 76 rem (was 90 rem), so the filter rail, the grid and the article page stay one block on a wide monitor. The header is one fixed height (60 px, 56 px on a phone); the filter rail is 14 rem; form and list pages (selection, downloads, EAN list) read in a narrower column. Small tiles are five across at full width (were six), page titles use one size on every portal page, buttons give a slight press, and state changes animate named properties only.
+- The count of articles sits on one line with the chosen filters, above the grid; the selection's count is always in the navigation (a quiet 0 until something is chosen).
+
+### Fixed
+
+- **Choosing a filter or typing in the search box no longer sends the page back to the top**, and the first chosen filter no longer pushes the grid down.
+- **No flash of the default look.** The look, title and icon last shown in this browser are applied before anything renders, the theme is applied before the first paint instead of after it, and the login page and the portal's frame use the public branding this browser already has. A first visit waits for the branding instead of drawing the page twice. Signing in no longer blanks the login page for a moment.
+- **Pages load in place.** The catalogue, the start page's article rows, the article page, the quick view and the selection hold the room of what is loading (the same frames and lines) instead of a spinner that the content then pushes away; the filter rail holds the room of its groups; the footer comes with the page. In the portal the scrollbar's room is always reserved, so a page that grows past the window does not shift sideways.
+- Images fade in once loaded and a broken image gives way to a placeholder; the second image on a tile only shows once it has loaded (hovering used to blank the tile first).
+- The search box follows the address: opening the catalogue from the navigation, a start page tile or "back" clears or fills the box instead of the old text coming back by itself.
+- The article page starts with its own first colour when another article is opened (it kept the previous article's colour and could show no images), keeps the main image's size when a colour has one image and another has several, and its "no images" note spans the page by the portal's width, not the window's.
+- Selecting the first article no longer makes the page longer; the selection's rows keep their height while the articles load one by one; the count in the navigation no longer moves the other links.
+- On a phone the login page's image band keeps its height on short pages (a gap opened under it).
+- Filter groups: the title sits with its own options instead of under the rule above it.
+
 ## [0.3.1] - 2026-11-21
 
 Portal appearance, following spec 0.3.1 (Node Admin API: `branding.theme`, `branding.login`, `branding.home`, branding images and the favicon). Additive: a node without these members shows the default look, which is new as well. The mock, tests and examples use the spec's new test data, MAISON NOOR.

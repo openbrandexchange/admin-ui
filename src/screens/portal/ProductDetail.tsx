@@ -7,7 +7,10 @@ import { countryName, formatDate } from '../../lib/format'
 import { localized } from '../../lib/localized'
 import { humanize } from '../../lib/prefs'
 import { portalProductQuery, useSelection, useSetSelection, useViewer } from '../../queries/portal'
-import { Badge, Button, Loading, cx } from '../../ui/controls'
+import { swatchHex } from '../../lib/swatch'
+import { BELOW_HEADER, PAGE_TITLE } from '../../shell/layout'
+import { Badge, Button, cx } from '../../ui/controls'
+import { FadeImg, Skeleton, Swatch } from '../../ui/media'
 import { Gallery, byColour } from './Gallery'
 import { EmptyState, ErrorNote } from '../../ui/feedback'
 import { IconCheck, IconChevronLeft, IconPlus } from '../../ui/icons'
@@ -17,7 +20,6 @@ import { DownloadButton, VariantHelp, VariantPicker, useVariant } from './Downlo
 export function PortalProductScreen() {
   const { id } = useParams({ from: '/portal/products/$id' })
   const product = useQuery(portalProductQuery(id))
-  if (product.isPending) return <Loading />
   if (product.isError)
     return (
       <div className="space-y-4">
@@ -26,9 +28,41 @@ export function PortalProductScreen() {
       </div>
     )
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <BackLink />
-      <Product product={product.data} />
+      {/* `key`: another article starts with its own first colour and image. */}
+      {product.isPending ? <ProductSkeleton /> : <Product key={product.data.id} product={product.data} />}
+    </div>
+  )
+}
+
+const LAYOUT = 'grid gap-8 @5xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] @7xl:gap-12'
+
+/** The article page's own shape while it loads: the gallery's frame and the text column, so nothing jumps when the article arrives. */
+function ProductSkeleton() {
+  const { t } = useTranslation()
+  return (
+    <div className={cx(LAYOUT, 'min-h-dvh content-start')} role="status" aria-label={t('common.loading')}>
+      <div className="flex flex-col gap-3 @5xl:flex-row-reverse">
+        <div className="img-frame aspect-[4/5] min-w-0 flex-1 animate-pulse" />
+        <div className="flex gap-2 @5xl:w-20 @5xl:flex-col">
+          {[0, 1].map((i) => (
+            <div key={i} className="img-frame aspect-[4/5] w-16 animate-pulse @5xl:w-20" />
+          ))}
+        </div>
+      </div>
+      <div className="space-y-4" aria-hidden="true">
+        <Skeleton className="h-3.5 w-24" />
+        <Skeleton className="h-8 w-4/5" />
+        <div className="flex gap-1.5">
+          <Skeleton className="h-5 w-20 rounded-full" />
+          <Skeleton className="h-5 w-16 rounded-full" />
+          <Skeleton className="h-5 w-14 rounded-full" />
+        </div>
+        <Skeleton className="h-3 w-full" />
+        <Skeleton className="h-3 w-2/3" />
+        <Skeleton className="mt-6 h-44 w-full rounded-card" />
+      </div>
     </div>
   )
 }
@@ -36,7 +70,7 @@ export function PortalProductScreen() {
 function BackLink() {
   const { t } = useTranslation()
   return (
-    <Link to="/catalog" className="inline-flex items-center gap-1 text-sm text-stone-600 hover:text-stone-900">
+    <Link to="/catalog" className="inline-flex h-6 items-center gap-1 text-sm text-stone-600 transition-colors hover:text-stone-900">
       <IconChevronLeft size={16} />
       {t('portal.product.back')}
     </Link>
@@ -62,11 +96,16 @@ function Product({ product }: { product: ProductDetail }) {
     const v = product.variants.find((x) => x.color.code === code)
     return (v && localized(v.color.name, lang)) || code || t('portal.product.allColours')
   }
+  // The brand's own colour per colour code, when the node sends it (color.hex).
+  const colourHex = (code: string) => swatchHex(product.variants.find((x) => x.color.code === code)?.color.hex)
+  // Real swatches when every colour has one; else the colours' own images, as before.
+  const swatches = colourCodes.every((c) => colourHex(c))
+  const anyStrip = [...groups.values()].some((g) => g.length > 1)
 
   return (
-    <div className="grid gap-8 @5xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] @7xl:gap-14">
+    <div className={LAYOUT}>
       <section aria-label={t('portal.product.images')} className="min-w-0 space-y-4">
-        <Gallery images={images} active={active} onActive={setActive} altOf={(a) => localized(a.alt_text, lang) || `${product.style_number} ${colourName(a.color_code ?? '')} ${a.position}`} />
+        <Gallery images={images} active={active} onActive={setActive} reserveThumbs={anyStrip} altOf={(a) => localized(a.alt_text, lang) || `${product.style_number} ${colourName(a.color_code ?? '')} ${a.position}`} />
         {current && <ImageFacts asset={current} />}
         {current && (
           <DownloadButton path={`/admin/api/portal/assets/${encodeURIComponent(current.id)}/download`} query={{ variant }} fallbackName={current.filename}>
@@ -75,10 +114,10 @@ function Product({ product }: { product: ProductDetail }) {
         )}
       </section>
 
-      <section className="min-w-0 space-y-6 @5xl:sticky @5xl:top-24 @5xl:self-start">
+      <section className={cx('min-w-0 space-y-6 @5xl:sticky @5xl:self-start', BELOW_HEADER)}>
         <div className="space-y-3">
-          <p className="text-sm text-stone-500 tabular">{product.style_number}</p>
-          <h1 className="display text-3xl text-stone-900 @[40rem]:text-4xl">{localized(product.name, lang)}</h1>
+          <p className="text-sm text-stone-500 tabular-nums">{product.style_number}</p>
+          <h1 className={PAGE_TITLE}>{localized(product.name, lang)}</h1>
           <div className="flex flex-wrap gap-1.5">
             {brand && <Badge tone="accent">{brand.name}</Badge>}
             {product.item_type && <Badge>{t(`enum.itemType.${product.item_type}`, { defaultValue: humanize(product.item_type) })}</Badge>}
@@ -95,24 +134,24 @@ function Product({ product }: { product: ProductDetail }) {
             <p id="colour-label" className="text-sm font-medium text-stone-800">
               {t('portal.product.colours')}: <span className="font-normal text-stone-600">{colourName(colour)}</span>
             </p>
-            <div role="radiogroup" aria-labelledby="colour-label" className="flex flex-wrap gap-2">
+            <div role="radiogroup" aria-labelledby="colour-label" className={cx('flex flex-wrap', swatches ? '-ml-1.5 gap-0.5' : 'gap-2')}>
               {colourCodes.map((c) => {
+                const on = c === colour
+                const hex = colourHex(c)
+                const pick = () => {
+                  setColour(c)
+                  setActive(0)
+                }
+                if (swatches && hex)
+                  return (
+                    <button key={c} type="button" role="radio" aria-checked={on} aria-label={colourName(c)} title={colourName(c)} onClick={pick} className="group/sw grid size-10 place-items-center rounded-full transition-[scale] duration-150 active:scale-[0.96]">
+                      <Swatch hex={hex} size="lg" className={cx('outline-offset-2 transition-[outline-color] duration-150', on ? 'outline-2 outline-stone-900' : 'outline-2 outline-transparent group-hover/sw:outline-stone-300')} />
+                    </button>
+                  )
                 const thumb = groups.get(c)?.[0]?.renditions.thumb.url
                 return (
-                  <button
-                    key={c}
-                    type="button"
-                    role="radio"
-                    aria-checked={c === colour}
-                    aria-label={colourName(c)}
-                    title={colourName(c)}
-                    onClick={() => {
-                      setColour(c)
-                      setActive(0)
-                    }}
-                    className={cx('img-frame block aspect-[4/5] w-14 overflow-hidden border-2', c === colour ? 'border-stone-900' : 'border-transparent hover:border-stone-300')}
-                  >
-                    {thumb ? <img src={thumb} alt="" className="product-img size-full" /> : <span className="block p-1 text-xs">{colourName(c)}</span>}
+                  <button key={c} type="button" role="radio" aria-checked={on} aria-label={colourName(c)} title={colourName(c)} onClick={pick} className={cx('img-frame block aspect-[4/5] w-14 overflow-hidden border-2 transition-[border-color] duration-150', on ? 'border-stone-900' : 'border-transparent hover:border-stone-300')}>
+                    {thumb ? <FadeImg src={thumb} alt="" className="product-img size-full" /> : <span className="block p-1 text-xs">{colourName(c)}</span>}
                   </button>
                 )
               })}
@@ -145,7 +184,7 @@ function Product({ product }: { product: ProductDetail }) {
         <Details product={product} colourName={colourName} />
       </section>
       {product.assets.length === 0 && (
-        <div className="lg:col-span-2">
+        <div className="@5xl:col-span-2">
           <EmptyState title={t('portal.product.noImages')}>{t('portal.product.noImagesHint')}</EmptyState>
         </div>
       )}

@@ -4,6 +4,7 @@ import type { Asset } from '../../api/types'
 import { Badge, cx } from '../../ui/controls'
 import { Dialog } from '../../ui/feedback'
 import { IconChevronLeft, IconImage, IconSearch, IconSparkle } from '../../ui/icons'
+import { FadeImg } from '../../ui/media'
 
 /** Colour groups in feed order (colour code, then position). */
 export function byColour(assets: Asset[]) {
@@ -21,7 +22,7 @@ export function byColour(assets: Asset[]) {
  * mouse click on the main image zooms in where it points; the zoom button opens the image
  * full screen, where arrow keys move between images.
  */
-export function Gallery({ images, active, onActive, altOf }: { images: Asset[]; active: number; onActive: (i: number) => void; altOf: (a: Asset) => string }) {
+export function Gallery({ images, active, onActive, altOf, reserveThumbs = false }: { images: Asset[]; active: number; onActive: (i: number) => void; altOf: (a: Asset) => string; /** Keep the thumbnails' room even for one image (another colour has more): the main image keeps its size when the colour changes. */ reserveThumbs?: boolean }) {
   const { t } = useTranslation()
   const current = images[Math.min(active, images.length - 1)]
   const [zoomAt, setZoomAt] = useState<{ i: number; x: number; y: number } | null>(null)
@@ -56,13 +57,13 @@ export function Gallery({ images, active, onActive, altOf }: { images: Asset[]; 
     <div className="flex flex-col gap-3 @5xl:flex-row-reverse">
       <div ref={frame} className="img-frame relative aspect-[4/5] min-w-0 flex-1 overflow-hidden">
         {current ? (
-          <img
+          <FadeImg
             src={current.renditions.web.url}
             alt={altOf(current)}
             onPointerDown={(e) => e.pointerType === 'mouse' && setZoom(zoom ? null : point(e))}
             onPointerMove={(e) => zoom && e.pointerType === 'mouse' && setZoom(point(e))}
             onPointerLeave={() => setZoom(null)}
-            className={cx('product-img size-full transition-transform duration-200 ease-out motion-reduce:transition-none', zoom ? 'cursor-zoom-out' : 'cursor-zoom-in')}
+            className={cx('product-img size-full', zoom ? 'cursor-zoom-out' : 'cursor-zoom-in')}
             style={zoom ? { transform: 'scale(2.4)', transformOrigin: `${zoom.x}% ${zoom.y}%`, objectFit: 'contain' } : undefined}
             draggable={false}
           />
@@ -80,12 +81,12 @@ export function Gallery({ images, active, onActive, altOf }: { images: Asset[]; 
           </span>
         )}
         {current && (
-          <button type="button" onClick={() => setFull(true)} className="absolute bottom-3 right-3 grid size-10 place-items-center rounded-full bg-white/90 text-stone-800 shadow-sm backdrop-blur hover:bg-white" aria-label={t('portal.product.zoom')}>
+          <button type="button" onClick={() => setFull(true)} className="absolute bottom-3 right-3 grid size-10 place-items-center rounded-full bg-white/90 text-stone-800 shadow-sm backdrop-blur transition-[background-color,scale] duration-150 hover:bg-white active:scale-[0.96]" aria-label={t('portal.product.zoom')}>
             <IconSearch size={18} />
           </button>
         )}
       </div>
-      {images.length > 1 && (
+      {(images.length > 1 || reserveThumbs) && (
         <ul className="flex gap-2 overflow-x-auto pb-1 scrollbar-none @5xl:max-h-[44rem] @5xl:w-20 @5xl:flex-col @5xl:overflow-y-auto" aria-label={t('portal.product.images')}>
           {images.map((a, i) => (
             <li key={a.id} className="shrink-0">
@@ -96,7 +97,7 @@ export function Gallery({ images, active, onActive, altOf }: { images: Asset[]; 
                 aria-current={i === active}
                 className={cx('img-frame block aspect-[4/5] w-16 overflow-hidden border-2 transition-opacity @5xl:w-20', i === active ? 'border-stone-900' : 'border-transparent opacity-75 hover:opacity-100')}
               >
-                <img src={a.renditions.thumb.url} alt="" loading="lazy" className="product-img size-full" />
+                <FadeImg src={a.renditions.thumb.url} alt="" loading="lazy" className="product-img size-full" />
               </button>
             </li>
           ))}

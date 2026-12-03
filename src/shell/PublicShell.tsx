@@ -4,6 +4,7 @@ import type { PublicBranding } from '../api/types'
 import { useBranding } from '../queries/session'
 import { ThemeContext, brandingImageUrl, useApplyBranding, usePortalTitle, usePreview, useResolvedTheme } from '../lib/branding'
 import { cx } from '../ui/controls'
+import { FadeImg } from '../ui/media'
 import { BrandMark, LanguageSwitcher, WorksWithBadge, SkipLink } from './common'
 import { InMainContext } from './Fallbacks'
 import { DemoBanner } from './DemoBanner'
@@ -17,8 +18,12 @@ export function PublicShell() {
   const branding = useBranding()
   const setup = useRouterState({ select: (s) => s.location.pathname.endsWith('/setup') })
   // The first-run wizard has no brand yet.
+  // A first visit (nothing remembered) waits for the branding instead of showing the page in the
+  // default look and rebuilding it a moment later: the brand's layout, image and logo are there
+  // from the first frame. A branding that cannot be loaded still shows the page.
+  if (!setup && !branding.data && branding.isPending) return <div className="min-h-dvh" aria-busy="true" />
   return (
-    <PublicFrame branding={setup ? undefined : branding.data}>
+    <PublicFrame branding={setup ? undefined : branding.data} known={setup || !!branding.data}>
       <Outlet />
     </PublicFrame>
   )
@@ -29,11 +34,12 @@ export function PublicShell() {
  * when there is one. `split`: the image fills the start half (left in left-to-right
  * languages), the page the other; on narrow screens the image is a band above the page.
  */
-export function PublicFrame({ branding, children }: { branding: PublicBranding | undefined; children: ReactNode }) {
+export function PublicFrame({ branding, known = true, children }: { branding: PublicBranding | undefined; known?: boolean; children: ReactNode }) {
   const preview = usePreview()
   const title = usePortalTitle(branding)
   const theme = useResolvedTheme(branding?.theme, branding?.accent_color)
-  useApplyBranding(theme, title.full, branding?.favicon_url)
+  // `known` is false only while the branding is still loading: the page then keeps the look it has.
+  useApplyBranding(theme, title.full, branding?.favicon_url, { known })
   const login = branding?.login
   const image = brandingImageUrl(login?.background_image, login?.background_image_url)
   const split = login?.layout === 'split' && !!image
@@ -42,7 +48,8 @@ export function PublicFrame({ branding, children }: { branding: PublicBranding |
 
   const header = (
     <header className="flex items-center justify-between gap-4 px-4 py-4 @[40rem]:px-8">
-      <div className="flex min-w-0 items-center gap-3">
+      {/* As tall as the brand mark from the first frame: the page below never moves when the brand arrives. */}
+      <div className="flex min-h-10 min-w-0 items-center gap-3">
         {showBrand && <BrandMark name={branding.name} logo={branding.logo_url} />}
         {showBrand && (
           <p className="min-w-0 leading-tight">
@@ -62,8 +69,8 @@ export function PublicFrame({ branding, children }: { branding: PublicBranding |
     </Main>
   )
   const footer = (
-    <footer className="flex justify-center pb-6">
-      <WorksWithBadge />
+    <footer className="flex justify-center px-4 pb-6">
+      <WorksWithBadge hostedBy={branding?.hosted_by} />
     </footer>
   )
 
@@ -74,9 +81,11 @@ export function PublicFrame({ branding, children }: { branding: PublicBranding |
           {!preview && <SkipLink />}
           {!preview && <DemoBanner />}
           {split ? (
-            <div className="grid flex-1 @5xl:grid-cols-2">
+            // Narrow: the image band keeps its own height and the page takes the rest (two auto rows
+            // would share the spare room and open a gap under the image on a short page).
+            <div className="grid flex-1 grid-rows-[auto_1fr] @5xl:grid-cols-2 @5xl:grid-rows-1">
               <div className="relative h-44 overflow-hidden @[40rem]:h-64 @5xl:h-auto">
-                <img src={image} alt="" className="absolute inset-0 size-full object-cover" />
+                <FadeImg src={image} alt="" className="absolute inset-0 size-full object-cover" />
               </div>
               <div className="flex min-w-0 flex-col bg-white">
                 {header}
@@ -88,7 +97,7 @@ export function PublicFrame({ branding, children }: { branding: PublicBranding |
             <div className="relative isolate flex flex-1 flex-col">
               {image && (
                 <>
-                  <img src={image} alt="" className="absolute inset-0 -z-10 size-full object-cover" />
+                  <FadeImg src={image} alt="" className="absolute inset-0 -z-10 size-full object-cover" />
                   <div aria-hidden="true" className="absolute inset-0 -z-10 bg-stone-50/30" />
                 </>
               )}

@@ -8,9 +8,11 @@ import { brandingImageUrl, homeBlocks, portalText, usePreview } from '../../lib/
 import { parseLink, queryFilter } from '../../lib/links'
 import { api, req } from '../../api/client'
 import { portalProductsQuery, useViewer } from '../../queries/portal'
+import { PORTAL_CONTAINER } from '../../shell/layout'
 import { buttonClass, cx } from '../../ui/controls'
+import { FadeImg } from '../../ui/media'
 import { CatalogScreen, useSelectionToggle } from './Catalog'
-import { GRID, ProductTile } from './ProductTile'
+import { ProductTile, TileSkeleton } from './ProductTile'
 import { QuickView } from './QuickView'
 
 /** "/": the brand's start page when it has blocks and no catalogue filter is asked for, else the catalogue. */
@@ -25,7 +27,7 @@ export function StartScreen() {
   return <HomeBlocks blocks={blocks} defaultLanguage={branding?.default_language} />
 }
 
-const CONTAINER = 'mx-auto w-full max-w-[90rem] px-4 @[40rem]:px-6 @7xl:px-10'
+const CONTAINER = PORTAL_CONTAINER
 
 export function HomeBlocks({ blocks, defaultLanguage }: { blocks: HomeBlock[]; defaultLanguage?: string }) {
   const { i18n, t } = useTranslation()
@@ -36,7 +38,7 @@ export function HomeBlocks({ blocks, defaultLanguage }: { blocks: HomeBlock[]; d
     <div className="pb-16">
       <h1 className="sr-only">{t('portal.home.title')}</h1>
       {known.map((b, i) => (
-        <div key={b.id} id={`block-${b.id}`} className={cx('scroll-mt-24', preview?.focusBlock === b.id && 'outline-2 -outline-offset-2 outline-accent')}>
+        <div key={b.id} id={`block-${b.id}`} className={cx('scroll-mt-20', preview?.focusBlock === b.id && 'outline-2 -outline-offset-2 outline-accent')}>
           <Block block={b} text={text} first={i === 0} />
         </div>
       ))}
@@ -84,12 +86,12 @@ export function BlockLink({ link, className, children, label }: { link: string |
   )
 }
 
-const section = (first: boolean) => cx(CONTAINER, first ? 'pt-8 pb-10 @5xl:pt-12' : 'py-10 @5xl:py-16')
+const section = (first: boolean) => cx(CONTAINER, first ? 'pt-8 pb-10 @5xl:pt-10' : 'py-10 @5xl:py-14')
 
 function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   if (!children && !action) return null
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3 @5xl:mb-8">
+    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
       {children ? <h2 className="display text-3xl text-stone-900 @5xl:text-4xl">{children}</h2> : <span />}
       {action}
     </div>
@@ -127,13 +129,13 @@ function Hero({ block, text }: { block: HeroBlock; text: T }) {
   // Without a shade the text cannot sit on the photograph on a narrow screen: the image becomes a band above it there.
   const band = !!src && overlay === 'none'
   return (
-    <section className={cx('relative isolate flex overflow-hidden', band ? 'flex-col @5xl:flex-row' : '', block.height === 'medium' ? '@5xl:min-h-[30rem]' : '@5xl:min-h-[42rem]', !band && (block.height === 'medium' ? 'min-h-[24rem]' : 'min-h-[30rem]'), !src && 'bg-accent-soft')}>
-      {src && <img src={src} alt="" className={cx('-z-10 w-full object-cover', band ? 'h-64 @[40rem]:h-80 @5xl:absolute @5xl:inset-0 @5xl:h-full' : 'absolute inset-0 size-full')} />}
+    <section className={cx('relative isolate flex overflow-hidden', band ? 'flex-col @5xl:flex-row' : '', block.height === 'medium' ? '@5xl:min-h-[28rem]' : '@5xl:min-h-[36rem]', !band && (block.height === 'medium' ? 'min-h-[24rem]' : 'min-h-[30rem]'), !src && 'bg-accent-soft')}>
+      {src && <FadeImg src={src} alt="" className={cx('-z-10 w-full object-cover', band ? 'h-64 @[40rem]:h-80 @5xl:absolute @5xl:inset-0 @5xl:h-full' : 'absolute inset-0 size-full')} />}
       {overlay === 'dark' && <div aria-hidden="true" className={cx('absolute inset-0 -z-10', centre ? 'bg-black/45' : 'bg-gradient-to-r from-black/65 via-black/35 to-black/5 rtl:bg-gradient-to-l')} />}
       {overlay === 'light' && <div aria-hidden="true" className={cx('absolute inset-0 -z-10', centre ? 'bg-white/60' : 'bg-gradient-to-r from-white/85 via-white/55 to-white/0 rtl:bg-gradient-to-l')} />}
       <div className={cx(CONTAINER, 'flex py-10 @5xl:items-center @5xl:py-20', band ? 'items-start' : 'items-end', centre && 'justify-center text-center')}>
         <div className={cx('max-w-2xl space-y-5', ink, centre && 'mx-auto')}>
-          {title && <h2 className="display text-5xl @[40rem]:text-6xl @7xl:text-7xl">{title}</h2>}
+          {title && <h2 className="display text-5xl @[40rem]:text-6xl">{title}</h2>}
           {body && <p className={cx('max-w-xl text-base leading-relaxed @[40rem]:text-lg', centre && 'mx-auto', overlay === 'none' && (src ? 'text-stone-700 @5xl:text-[#3d3b38]' : 'text-stone-700'))}>{body}</p>}
           {label && block.link && (
             <div className="pt-2">
@@ -173,7 +175,7 @@ function Tiles({ block, text, first }: { block: TilesBlock; text: T; first: bool
           return (
             <li key={i}>
               <BlockLink link={item.link} className="group relative block aspect-[4/5] overflow-hidden rounded-[var(--radius-image)] bg-stone-200">
-                {src && <img src={src} alt="" loading="lazy" className="size-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04] motion-reduce:group-hover:scale-100" />}
+                {src && <FadeImg src={src} alt="" loading="lazy" className="size-full object-cover group-hover:scale-[1.04] motion-reduce:group-hover:scale-100" />}
                 <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/60 to-transparent" />
                 {title && <span className="display absolute inset-x-4 bottom-4 text-2xl text-snow @5xl:text-3xl">{title}</span>}
               </BlockLink>
@@ -208,7 +210,7 @@ function ImageText({ block, text, first }: { block: ImageTextBlock; text: T; fir
     <section className={section(first)}>
       <div className="grid items-center gap-8 @3xl:grid-cols-2 @7xl:gap-16">
         <div className={cx('aspect-[4/5] overflow-hidden rounded-[var(--radius-image)] bg-stone-200 @3xl:aspect-[4/5]', block.image_side === 'right' && '@3xl:order-2')}>
-          {src && <img src={src} alt="" loading="lazy" className="size-full object-cover" />}
+          {src && <FadeImg src={src} alt="" loading="lazy" className="size-full object-cover" />}
         </div>
         <div className="max-w-xl space-y-5">
           {text(block.title) && <h2 className="display text-4xl text-stone-900 @5xl:text-5xl">{text(block.title)}</h2>}
@@ -248,6 +250,9 @@ function useBlockProducts(block: ProductsBlock): { items: PortalProductSummary[]
   return { items: items.slice(0, max), pending: list.isPending }
 }
 
+const ROW = 'flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 scrollbar-none @3xl:grid @3xl:grid-cols-3 @3xl:overflow-visible @7xl:grid-cols-4'
+const ROW_ITEM = 'w-[68%] shrink-0 snap-start @[30rem]:w-[44%] @3xl:w-auto'
+
 function Products({ block, text, first }: { block: ProductsBlock; text: T; first: boolean }) {
   const { t } = useTranslation()
   const { items, pending } = useBlockProducts(block)
@@ -268,21 +273,20 @@ function Products({ block, text, first }: { block: ProductsBlock; text: T; first
       >
         {text(block.title)}
       </SectionTitle>
-      {pending ? (
-        <ul className={cx('grid', GRID.comfortable)} aria-hidden="true">
-          {[0, 1, 2, 3].map((i) => (
-            <li key={i} className="img-frame aspect-[4/5] animate-pulse" />
-          ))}
-        </ul>
-      ) : (
-        <ul className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 scrollbar-none @3xl:grid @3xl:grid-cols-3 @3xl:overflow-visible @7xl:grid-cols-4" aria-label={text(block.title) || t('portal.catalog.results')}>
-          {items.map((p) => (
-            <li key={p.id} className="w-[68%] shrink-0 snap-start @[30rem]:w-[44%] @3xl:w-auto">
-              <ProductTile product={p} density="comfortable" selected={selected.has(p.id)} onToggle={() => toggle(p.id)} onQuickView={() => setQuick(p)} />
-            </li>
-          ))}
-        </ul>
-      )}
+      {/* One list shape for the placeholders and the articles: a row to swipe on a phone, a grid from a tablet up. */}
+      <ul className={ROW} aria-label={text(block.title) || t('portal.catalog.results')} aria-busy={pending || undefined}>
+        {pending
+          ? [0, 1, 2, 3].map((i) => (
+              <li key={i} className={ROW_ITEM}>
+                <TileSkeleton density="comfortable" />
+              </li>
+            ))
+          : items.map((p) => (
+              <li key={p.id} className={ROW_ITEM}>
+                <ProductTile product={p} density="comfortable" selected={selected.has(p.id)} onToggle={() => toggle(p.id)} onQuickView={() => setQuick(p)} />
+              </li>
+            ))}
+      </ul>
       <QuickView summary={quick} onClose={() => setQuick(null)} selected={!!quick && selected.has(quick.id)} onToggle={() => quick && toggle(quick.id)} />
     </section>
   )

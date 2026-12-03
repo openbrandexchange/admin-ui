@@ -25,6 +25,7 @@ import { FEATURE_KEYS, MEASUREMENTS } from '../lib/vocab'
 import { applyImport, brandByKey, db, DEMO, newId, record, resetDb, save, slug, touch, type ManifestItem, type MockDb } from './db'
 import type { MockUser, Rec } from './types'
 import { mergePatch } from './mergePatch'
+import { MOCK_HOSTED_BY, mockColourHex } from './colours'
 import { normHeader } from './csv'
 import { columnLetter, workbookToCsv, WorkbookError, type WorkbookCsv } from './xlsx-read'
 
@@ -206,7 +207,7 @@ function assetView(d: MockDb, a: Rec, product: Rec, withOriginal: boolean): Asse
 function variantView(d: MockDb, v: Rec, product: Rec): Variant {
   const brand = brandByKey(d, product.data.brand_external_id)!
   const gtin = v.data.gtin as string | null
-  return { id: v.id, external_id: v.external_id, product_id: product.id, brand_id: brand.id, gtin: gtin ? gtin.padStart(14, '0') : null, gtin_original: gtin, sku: v.data.sku ?? null, color: { family: null, ...v.data.color }, size: v.data.size ?? null, size_length: v.data.size_length ?? null, size_system: v.data.size_system ?? null, measurements: v.data.measurements ?? null, updated_at: v.updated_at }
+  return { id: v.id, external_id: v.external_id, product_id: product.id, brand_id: brand.id, gtin: gtin ? gtin.padStart(14, '0') : null, gtin_original: gtin, sku: v.data.sku ?? null, color: { family: null, ...v.data.color, hex: mockColourHex((v.data.color as { code?: string } | undefined)?.code) }, size: v.data.size ?? null, size_length: v.data.size_length ?? null, size_system: v.data.size_system ?? null, measurements: v.data.measurements ?? null, updated_at: v.updated_at }
 }
 
 function productDetail(d: MockDb, p: Rec, u: MockUser): ProductDetail {
@@ -235,7 +236,7 @@ function portalSummary(d: MockDb, p: Rec, u: MockUser): PortalProductSummary {
     season: p.data.season ?? null,
     collection: p.data.collection ?? null,
     thumb_url: detail.assets[0]?.renditions.thumb.url ?? null,
-    colors: codes.map((code) => ({ code, name: detail.variants.find((v) => v.color.code === code)?.color.name ?? null, thumb_url: detail.assets.find((a) => a.color_code === code)?.renditions.thumb.url ?? null })),
+    colors: codes.map((code) => ({ code, name: detail.variants.find((v) => v.color.code === code)?.color.name ?? null, thumb_url: detail.assets.find((a) => a.color_code === code)?.renditions.thumb.url ?? null, hex: mockColourHex(code) })),
     image_count: detail.assets.length,
     variant_count: detail.variants.length,
     updated_at: [p.updated_at, ...detail.assets.map((a) => a.updated_at)].sort().at(-1)!,
@@ -273,11 +274,11 @@ function portalProducts(d: MockDb, u: MockUser, f: Filter, skip?: keyof Filter) 
     .sort((a, b) => b.updated_at.localeCompare(a.updated_at) || a.style_number.localeCompare(b.style_number))
 }
 
-function facet(values: { value: string | null | undefined; label?: unknown }[]) {
-  const m = new Map<string, { value: string; label?: unknown; count: number }>()
+function facet(values: { value: string | null | undefined; label?: unknown; hex?: string | null }[]) {
+  const m = new Map<string, { value: string; label?: unknown; hex?: string | null; count: number }>()
   for (const v of values) {
     if (!v.value) continue
-    const cur = m.get(v.value) ?? { value: v.value, label: v.label, count: 0 }
+    const cur = m.get(v.value) ?? { value: v.value, label: v.label, ...(v.hex !== undefined && { hex: v.hex }), count: 0 }
     cur.count++
     m.set(v.value, cur)
   }
@@ -398,6 +399,7 @@ function publicBranding(d: MockDb): PublicBranding {
     setup_required: d.setupRequired,
     brands: d.brands.filter((x) => x.status === 'published').map((x) => ({ id: x.id, name: String(x.data.name) })),
     portal_name: b.portal_name ?? null,
+    hosted_by: d.hostedBy === undefined ? MOCK_HOSTED_BY : d.hostedBy,
   }
 }
 
@@ -1399,7 +1401,7 @@ export const handlers = [
       return HttpResponse.json({
         brands: facet(of('brand_id').map((p) => ({ value: p.brand.id, label: p.brand.name }))),
         item_types: facet(of('item_type').map((p) => ({ value: p.item_type }))),
-        colors: facet(of('color').flatMap((p) => p.colors.map((c) => ({ value: c.code, label: c.name ?? c.code })))),
+        colors: facet(of('color').flatMap((p) => p.colors.map((c) => ({ value: c.code, label: c.name ?? c.code, hex: c.hex ?? null })))),
         seasons: facet(of('season').map((p) => ({ value: p.season }))),
         collections: facet(of('collection').map((p) => ({ value: p.collection }))),
         target_groups: facet(of('target_group').map((p) => ({ value: p.target_group }))),

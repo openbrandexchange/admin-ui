@@ -4,17 +4,45 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import type { PortalProductSummary } from '../../api/types'
 import { useTheme } from '../../lib/branding'
+import { swatchHex } from '../../lib/swatch'
 import { localized } from '../../lib/localized'
 import type { Density } from '../../lib/theme'
 import { portalProductQuery } from '../../queries/portal'
 import { cx } from '../../ui/controls'
 import { IconCheck, IconEye, IconImage } from '../../ui/icons'
+import { FadeImg, Skeleton, Swatch } from '../../ui/media'
 
-/** Grid columns per density, by the width of the portal (container queries, so the Appearance preview's phone frame lays out as a phone). */
+/**
+ * Grid columns per density, by the width of the portal (container queries, so the Appearance
+ * preview's phone frame lays out as a phone). Tuned to the portal's page column: beside the
+ * filter rail a tile is never narrower than about 10 rem (small), 13 rem (medium), 17 rem (large).
+ */
 export const GRID: Record<Density, string> = {
-  compact: 'grid-cols-3 gap-x-3 gap-y-6 @3xl:grid-cols-4 @5xl:grid-cols-4 @7xl:grid-cols-6',
+  compact: 'grid-cols-3 gap-x-3 gap-y-6 @3xl:grid-cols-4 @7xl:grid-cols-5',
   comfortable: 'grid-cols-2 gap-x-4 gap-y-8 @3xl:grid-cols-3 @7xl:grid-cols-4',
-  editorial: 'grid-cols-1 gap-x-6 gap-y-12 @[30rem]:grid-cols-2 @7xl:grid-cols-3',
+  editorial: 'grid-cols-1 gap-x-6 gap-y-10 @[30rem]:grid-cols-2 @7xl:grid-cols-3',
+}
+
+const titleLine = (density: Density) => (density === 'compact' ? 'h-4' : density === 'editorial' ? 'h-7' : 'h-5')
+
+/** The place of a tile that is still loading: the same frame and text lines, so the grid never jumps. */
+export function TileSkeleton({ density }: { density: Density }) {
+  const boxed = useTheme().cardStyle !== 'plain'
+  const compact = density === 'compact'
+  return (
+    <div aria-hidden="true" className={cx('flex h-full flex-col', boxed && 'card overflow-hidden')}>
+      <div className={cx('aspect-[4/5] animate-pulse', boxed ? 'bg-[var(--img-bg)]' : 'img-frame')} />
+      <div className={cx('flex flex-col', boxed ? 'p-3' : 'pt-3', compact ? 'gap-0.5' : 'gap-1')}>
+        <span className={cx('flex items-center', titleLine(density))}>
+          <Skeleton className="h-3 w-3/4" />
+        </span>
+        <span className="flex h-4 items-center">
+          <Skeleton className="h-2.5 w-1/3" />
+        </span>
+        <span className={cx('block h-6', compact ? 'mt-1' : 'mt-2')} />
+      </div>
+    </div>
+  )
 }
 
 /**
@@ -39,6 +67,8 @@ export function ProductTile({
   const theme = useTheme()
   const name = localized(product.name, i18n.language)
   const [colour, setColour] = useState<string | null>(null)
+  // The second image only shows once it has loaded: until then the first one stays in view.
+  const [secondLoaded, setSecondLoaded] = useState<string | null>(null)
   // The article's images arrive with its detail, fetched when the pointer or focus first comes near.
   const detail = useQuery({ ...portalProductQuery(product.id), enabled: false })
   const warm = () => void qc.prefetchQuery({ ...portalProductQuery(product.id), staleTime: 60_000 })
@@ -50,6 +80,11 @@ export function ProductTile({
   const compact = density === 'compact'
   const boxed = theme.cardStyle !== 'plain'
   const shown = product.colors.slice(0, compact ? 4 : 6)
+  const placeholder = (
+    <div className="grid size-full place-items-center text-stone-400">
+      <IconImage size={28} />
+    </div>
+  )
 
   return (
     <article className={cx('group relative flex h-full flex-col', boxed && 'card overflow-hidden', selected && 'ring-2 ring-accent ring-offset-2 ring-offset-stone-50')} onPointerEnter={warm} onFocus={warm}>
@@ -57,21 +92,25 @@ export function ProductTile({
         <Link to="/products/$id" params={{ id: product.id }} className="block size-full" aria-label={`${name} · ${product.style_number}`}>
           {first ? (
             <>
-              <img src={first} alt="" loading="lazy" decoding="async" className="product-img size-full transition-transform duration-700 ease-out group-hover:scale-[1.03] motion-reduce:group-hover:scale-100" />
+              <FadeImg src={first} alt="" loading="lazy" decoding="async" fallback={placeholder} className="product-img size-full group-hover:scale-[1.03] motion-reduce:group-hover:scale-100" />
               {second && !colour && (
-                <img src={second} alt="" loading="lazy" decoding="async" className="product-img absolute inset-0 size-full opacity-0 transition-opacity duration-500 group-hover:opacity-100 group-focus-within:opacity-100" />
+                <img
+                  src={second}
+                  alt=""
+                  decoding="async"
+                  onLoad={() => setSecondLoaded(second)}
+                  className={cx('product-img absolute inset-0 size-full opacity-0 transition-opacity duration-500 ease-out', secondLoaded === second && 'group-hover:opacity-100 group-focus-within:opacity-100')}
+                />
               )}
             </>
           ) : (
-            <div className="grid size-full place-items-center text-stone-400">
-              <IconImage size={28} />
-            </div>
+            placeholder
           )}
         </Link>
         {onToggle && (
           <label
             className={cx(
-              'absolute left-2 top-2 grid size-9 cursor-pointer place-items-center rounded-full border shadow-sm backdrop-blur transition-opacity has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent',
+              'absolute left-2 top-2 grid size-9 cursor-pointer place-items-center rounded-full border shadow-sm backdrop-blur transition-[opacity,background-color,border-color,color,scale] duration-150 active:scale-[0.96] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent',
               // Out of the way until the pointer is on the tile (always there on touch screens and once selected).
               selected ? 'border-accent bg-accent text-accent-contrast' : 'border-stone-300 bg-white/90 text-transparent hover:text-stone-500 @5xl:opacity-0 @5xl:group-hover:opacity-100 @5xl:has-[:focus-visible]:opacity-100 [@media(hover:none)]:opacity-100',
             )}
@@ -84,7 +123,7 @@ export function ProductTile({
           <button
             type="button"
             onClick={onQuickView}
-            className="absolute inset-x-3 bottom-3 inline-flex h-10 items-center justify-center gap-2 rounded-control bg-white/95 text-sm font-medium text-stone-900 shadow-sm backdrop-blur transition-all duration-200 hover:bg-white focus-visible:opacity-100 @5xl:translate-y-2 @5xl:opacity-0 @5xl:group-hover:translate-y-0 @5xl:group-hover:opacity-100 @5xl:focus-visible:translate-y-0 [@media(hover:none)]:translate-y-0 [@media(hover:none)]:opacity-100"
+            className="absolute inset-x-3 bottom-3 inline-flex h-10 items-center justify-center gap-2 rounded-control bg-white/95 text-sm font-medium text-stone-900 shadow-sm backdrop-blur transition-[opacity,translate,background-color,scale] duration-200 ease-out hover:bg-white focus-visible:opacity-100 active:scale-[0.96] @5xl:translate-y-2 @5xl:opacity-0 @5xl:group-hover:translate-y-0 @5xl:group-hover:opacity-100 @5xl:focus-visible:translate-y-0 [@media(hover:none)]:translate-y-0 [@media(hover:none)]:opacity-100"
           >
             <IconEye size={16} />
             {t('portal.tile.quickView')}
@@ -93,12 +132,12 @@ export function ProductTile({
         )}
       </div>
       <div className={cx('flex flex-1 flex-col', boxed ? 'p-3' : 'pt-3', compact ? 'gap-0.5' : 'gap-1')}>
-        <h3 className={cx('line-clamp-2 text-stone-900', compact ? 'text-xs font-medium' : density === 'editorial' ? 'display text-xl' : 'text-sm font-medium')}>
+        <h3 className={cx('line-clamp-2 text-stone-900', compact ? 'text-xs/4 font-medium' : density === 'editorial' ? 'display text-xl/7' : 'text-sm/5 font-medium')}>
           <Link to="/products/$id" params={{ id: product.id }} tabIndex={-1} className="hover:underline hover:underline-offset-4">
             {name}
           </Link>
         </h3>
-        <p className={cx('text-stone-500 tabular', compact ? 'text-[11px]' : 'text-xs')}>
+        <p className={cx('text-stone-500 tabular-nums', compact ? 'text-[11px]/4' : 'text-xs/4')}>
           {product.style_number}
           {!compact && product.season && <span> · {product.season}</span>}
         </p>
@@ -106,27 +145,35 @@ export function ProductTile({
           <div role="group" className={cx('flex flex-wrap items-center', compact ? 'mt-1 gap-0.5' : 'mt-2 gap-1')} aria-label={t('portal.tile.colours', { count: product.colors.length })}>
             {shown.map((c) => {
               const label = localized(c.name, i18n.language) || c.code
+              const hex = swatchHex(c.hex)
+              const active = activeColour === c.code
+              // The chosen colour: a fine ring just outside the swatch.
+              const ring = cx('outline-offset-2 outline-stone-900 transition-[outline-color] duration-150', active ? 'outline-[1.5px]' : 'outline-0')
               return (
                 <button
-                    key={c.code}
-                    type="button"
-                    aria-label={t('portal.tile.showColour', { colour: label })}
-                    aria-pressed={activeColour === c.code}
-                    title={label}
-                    onMouseEnter={() => setColour(c.code)}
-                    onFocus={() => setColour(c.code)}
-                    onClick={() => setColour(c.code)}
-                    className="grid size-6 place-items-center rounded-full"
-                  >
-                    <span
-                      className={cx('block overflow-hidden rounded-full border bg-stone-100', compact ? 'size-3.5' : 'size-4.5', activeColour === c.code ? 'border-stone-900 ring-1 ring-stone-900 ring-offset-1 ring-offset-white' : 'border-stone-300')}
-                    >
-                      {c.thumb_url && <img src={c.thumb_url} alt="" loading="lazy" className="size-full scale-[2.6] object-cover" />}
+                  key={c.code}
+                  type="button"
+                  aria-label={t('portal.tile.showColour', { colour: label })}
+                  aria-pressed={active}
+                  title={label}
+                  onMouseEnter={() => setColour(c.code)}
+                  onFocus={() => setColour(c.code)}
+                  onClick={() => setColour(c.code)}
+                  className="grid size-6 place-items-center rounded-full"
+                >
+                  {hex ? (
+                    // The brand's own colour, when the node sends it.
+                    <Swatch hex={hex} size={compact ? 'xs' : 'md'} className={ring} />
+                  ) : (
+                    // Else a close-up of the colour's image.
+                    <span className={cx('block overflow-hidden rounded-full border border-stone-300 bg-stone-100', compact ? 'size-3.5' : 'size-4.5', ring)}>
+                      {c.thumb_url && <FadeImg src={c.thumb_url} alt="" loading="lazy" className="size-full scale-[2.6] object-cover" />}
                     </span>
+                  )}
                 </button>
               )
             })}
-            {product.colors.length > shown.length && <span className="text-[11px] text-stone-500">+{product.colors.length - shown.length}</span>}
+            {product.colors.length > shown.length && <span className="ml-0.5 text-[11px] text-stone-500 tabular-nums">+{product.colors.length - shown.length}</span>}
           </div>
         )}
       </div>

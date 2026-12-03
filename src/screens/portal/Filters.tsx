@@ -2,10 +2,12 @@ import { useTranslation } from 'react-i18next'
 import type { FacetValue, Facets } from '../../api/types'
 import { localized } from '../../lib/localized'
 import { humanize } from '../../lib/prefs'
+import { swatchHex } from '../../lib/swatch'
 import { QUALIFIERS } from '../../lib/vocab'
 import type { CatalogSearch } from '../../router'
 import { cx } from '../../ui/controls'
 import { IconX } from '../../ui/icons'
+import { Skeleton, Swatch } from '../../ui/media'
 import { useTermLabel, type TermFamily } from '../shared/ArticleData'
 
 type ArrayKey = 'brand_id' | 'item_type' | 'color' | 'season' | 'collection' | 'target_group' | 'qualifier'
@@ -43,13 +45,20 @@ export function useFacetLabel() {
   }
 }
 
+// One group. The rule between groups and the room around the title belong to the <legend>
+// itself: a legend sits on its fieldset's top border and ignores the fieldset's padding, which
+// left the title glued to the rule above it and far from its own options.
+const groupCls = 'min-w-0 pb-4'
+const legendCls = 'w-full border-t border-stone-200 pt-4 pb-2 text-sm font-semibold text-stone-900'
+const pillCls = 'h-8 rounded-full border px-3 text-xs font-medium transition-[color,background-color,border-color,scale] duration-150 active:scale-[0.96]'
+
 export function FilterPanel({ facets, search, onChange }: { facets: Facets | undefined; search: CatalogSearch; onChange: (next: CatalogSearch) => void }) {
   const { t } = useTranslation()
   const label = useFacetLabel()
   return (
-    <div className="divide-y divide-stone-200 [&>fieldset]:py-4 [&>fieldset:first-child]:pt-0">
-      <fieldset>
-        <legend className="mb-2.5 text-sm font-semibold text-stone-900">{t('portal.filters.new')}</legend>
+    <div className="[&>fieldset:first-child>legend]:border-t-0 [&>fieldset:first-child>legend]:pt-0">
+      <fieldset className={groupCls}>
+        <legend className={legendCls}>{t('portal.filters.new')}</legend>
         <div className="flex flex-wrap gap-1.5">
           {([undefined, '7', '30', '90'] as const).map((n) => (
             <button
@@ -57,35 +66,55 @@ export function FilterPanel({ facets, search, onChange }: { facets: Facets | und
               type="button"
               aria-pressed={search.new === n}
               onClick={() => onChange({ ...search, new: n })}
-              className={cx('h-8 rounded-full border px-3 text-xs font-medium', search.new === n ? 'border-stone-900 bg-stone-900 text-white' : 'border-stone-300 bg-white text-stone-700 hover:border-stone-500')}
+              className={cx(pillCls, search.new === n ? 'border-stone-900 bg-stone-900 text-white' : 'border-stone-300 bg-white text-stone-700 hover:border-stone-500')}
             >
               {n ? t('portal.filters.lastDays', { count: Number(n) }) : t('portal.filters.anytime')}
             </button>
           ))}
         </div>
       </fieldset>
+      {/* The groups are on their way: hold their place, so the rail does not grow under the pointer. */}
+      {!facets &&
+        [5, 4, 3].map((rows, g) => (
+          <div key={g} aria-hidden="true" className="pb-4">
+            <span className="flex h-11 items-end border-t border-stone-200 pb-2.5">
+              <Skeleton className="h-3 w-20" />
+            </span>
+            <div className="space-y-1">
+              {Array.from({ length: rows }, (_, i) => (
+                <span key={i} className="flex h-8 items-center gap-2.5 px-1">
+                  <Skeleton className="size-4 rounded-sm" />
+                  <Skeleton className={cx('h-3', i % 2 ? 'w-24' : 'w-32')} />
+                </span>
+              ))}
+            </div>
+          </div>
+        ))}
       {GROUPS.map(({ key, facet, enumPrefix, family }) => {
         // Claims in the vocabulary's order (organic, in conversion, recycled, pre-/post-consumer, ...), so related ones stay together.
         const values = family === 'qualifier' ? byVocabulary(facets?.[facet] ?? []) : (facets?.[facet] ?? [])
         const chosen = search[key] ?? []
         if (!values.length && !chosen.length) return null
         return (
-          <fieldset key={key}>
-            <legend className="mb-2 text-sm font-semibold text-stone-900">{t(`portal.filters.${key}`)}</legend>
+          <fieldset key={key} className={groupCls}>
+            <legend className={legendCls}>{t(`portal.filters.${key}`)}</legend>
             <ul className="max-h-56 space-y-1 overflow-y-auto pr-1">
               {values.map((v) => {
                 const on = chosen.includes(v.value)
+                // The brand's own colour beside its name, when the node sends it.
+                const hex = key === 'color' ? swatchHex(v.hex) : null
                 return (
                   <li key={v.value}>
                     <label className="flex min-h-8 cursor-pointer items-center gap-2.5 rounded-md px-1 py-1 text-sm text-stone-700 hover:text-stone-900">
                       <input
                         type="checkbox"
-                        className="size-4 accent-accent"
+                        className="size-4 shrink-0 accent-accent"
                         checked={on}
                         onChange={() => onChange({ ...search, [key]: on ? chosen.filter((x) => x !== v.value) : [...chosen, v.value] })}
                       />
+                      {hex && <Swatch hex={hex} size="xs" />}
                       <span className="flex-1 truncate">{label(v, enumPrefix, family)}</span>
-                      <span className="text-xs text-stone-500 tabular">{v.count}</span>
+                      <span className="text-xs text-stone-500 tabular-nums">{v.count}</span>
                     </label>
                   </li>
                 )
@@ -98,16 +127,16 @@ export function FilterPanel({ facets, search, onChange }: { facets: Facets | und
   )
 }
 
-/** The chosen filter values as removable chips above the grid. */
+/** The chosen filter values as removable chips above the grid. Nothing when no filter is chosen. */
 export function ActiveFilters({ facets, search, onChange, onClear }: { facets: Facets | undefined; search: CatalogSearch; onChange: (next: CatalogSearch) => void; onClear: () => void }) {
   const { t } = useTranslation()
   const label = useFacetLabel()
-  const chips: { key: string; text: string; remove: () => void }[] = []
+  const chips: { key: string; text: string; hex?: string | null; remove: () => void }[] = []
   if (search.new) chips.push({ key: 'new', text: t('portal.filters.lastDays', { count: Number(search.new) }), remove: () => onChange({ ...search, new: undefined }) })
   for (const { key, facet, enumPrefix, family } of GROUPS) {
     for (const value of search[key] ?? []) {
-      const v = facets?.[facet]?.find((x) => x.value === value) ?? { value, count: 0 }
-      chips.push({ key: `${key}:${value}`, text: label(v, enumPrefix, family), remove: () => onChange({ ...search, [key]: (search[key] ?? []).filter((x) => x !== value) }) })
+      const v: FacetValue = facets?.[facet]?.find((x) => x.value === value) ?? { value, count: 0 }
+      chips.push({ key: `${key}:${value}`, text: label(v, enumPrefix, family), hex: key === 'color' ? swatchHex(v.hex) : null, remove: () => onChange({ ...search, [key]: (search[key] ?? []).filter((x) => x !== value) }) })
     }
   }
   if (!chips.length) return null
@@ -116,7 +145,12 @@ export function ActiveFilters({ facets, search, onChange, onClear }: { facets: F
       <ul className="contents" aria-label={t('portal.filters.active')}>
         {chips.map((c) => (
           <li key={c.key}>
-            <button type="button" onClick={c.remove} className="inline-flex h-8 items-center gap-1.5 rounded-full border border-stone-300 bg-white pr-2 pl-3 text-xs font-medium text-stone-800 hover:border-stone-500">
+            <button
+              type="button"
+              onClick={c.remove}
+              className={cx('inline-flex h-8 items-center gap-1.5 rounded-full border border-stone-300 bg-white pr-2 text-xs font-medium text-stone-800 transition-[border-color,scale] duration-150 hover:border-stone-500 active:scale-[0.96]', c.hex ? 'pl-2' : 'pl-3')}
+            >
+              {c.hex && <Swatch hex={c.hex} size="xs" />}
               {c.text}
               <IconX size={14} />
               <span className="sr-only">{t('portal.filters.remove')}</span>

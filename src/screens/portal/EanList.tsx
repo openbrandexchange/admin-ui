@@ -8,6 +8,7 @@ import { Badge, Button, CopyButton } from '../../ui/controls'
 import { ErrorNote, Notice } from '../../ui/feedback'
 import { IconDownload, IconImage, IconPlus } from '../../ui/icons'
 import { BackgroundZipDialog } from './DownloadTools'
+import { PAGE_TITLE, READING_COLUMN } from '../../shell/layout'
 
 /** Paste a list of EANs (from an order, an Excel column …) and get the matching products. */
 export function EanListScreen() {
@@ -28,9 +29,9 @@ export function EanListScreen() {
   const productIds = result?.products.map((p) => p.id) ?? []
 
   return (
-    <div className="space-y-6">
+    <div className={`${READING_COLUMN} space-y-6`}>
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{t('portal.ean.title')}</h1>
+        <h1 className={PAGE_TITLE}>{t('portal.ean.title')}</h1>
         <p className="mt-1 max-w-prose text-sm text-stone-600">{t('portal.ean.intro')}</p>
       </div>
       <form
@@ -128,7 +129,7 @@ export function EanListScreen() {
             </div>
           )}
 
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          <ul className="grid grid-cols-2 gap-3 @3xl:grid-cols-3 @5xl:grid-cols-4">
             {result.products.map((p) => (
               <li key={p.id} className="overflow-hidden rounded-xl border border-stone-200 bg-white">
                 <Link to="/products/$id" params={{ id: p.id }} className="block">

@@ -25,6 +25,9 @@
   --color-stone-500: oklch(50% 0.014 58);
 }
 
+/* `scheme-dark:` for the few places a dark theme needs another value than the ramp gives. */
+@custom-variant scheme-dark (&:where([data-scheme='dark'], [data-scheme='dark'] *));
+
 /* Status colours in a dark theme: light text on dark tints instead of the other way round. */
 [data-scheme='dark'] {
   --color-red-50: oklch(25.8% 0.092 26.042 / 0.55);
@@ -58,6 +61,12 @@
     color: var(--obx-text, var(--color-stone-900));
     @apply antialiased;
     -webkit-text-size-adjust: 100%;
+  }
+  /* In the portal the scrollbar's room is always there: a page that grows past the window (a
+     list that loads) does not push the header and the page sideways. Not on the login page,
+     whose image and form reach the window's edges. */
+  html:has([data-shell='portal']) {
+    scrollbar-gutter: stable;
   }
   body {
     @apply min-h-dvh font-sans;
@@ -112,6 +121,28 @@
   .img-frame {
     background-color: var(--img-bg, var(--color-stone-100));
     border-radius: var(--radius-image, 0.5rem);
+  }
+  /* A hairline on the frame's edge, so a photograph on a background of nearly its own colour
+     still has an edge. Pure black or white: a tinted line reads as dirt. Not while focused:
+     the focus ring is an outline too. */
+  .img-frame:not(:focus-visible) {
+    outline: 1px solid rgb(0 0 0 / 0.06);
+    outline-offset: -1px;
+  }
+  [data-scheme='dark'] .img-frame:not(:focus-visible) {
+    outline-color: rgb(255 255 255 / 0.08);
+  }
+  /* An image that fades in once it has loaded (src/ui/media.tsx); the frame around it keeps
+     the room, so nothing moves. The other properties are the tile's hover zoom and the
+     gallery's zoom. */
+  .img-fade {
+    transition:
+      opacity 0.3s ease-out,
+      scale 0.7s cubic-bezier(0.2, 0, 0, 1),
+      transform 0.2s ease-out;
+  }
+  .img-fade[data-loaded='false'] {
+    opacity: 0;
   }
   .themed-scope {
     background-color: var(--obx-bg);
