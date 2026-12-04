@@ -233,4 +233,12 @@ describe('the look is remembered between visits', () => {
     expect(await screen.findByRole('heading', { name: /log in to maison noor/i })).toBeInTheDocument()
     release()
   })
+
+  it('offers a back-to-login link on the request-access page', async () => {
+    const r = await renderApp('/request-access')
+    const back = await screen.findByRole('link', { name: /back to log in/i })
+    expect(back).toBeInTheDocument()
+    await r.user.click(back)
+    expect(await screen.findByLabelText(/email address/i)).toBeInTheDocument()
+  })
 })

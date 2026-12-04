@@ -81,11 +81,11 @@ export function WorksWithBadge({ hostedBy }: { hostedBy?: HostedBy | null }) {
 }
 
 export function BrandMark({ name, logo, size = 'md' }: { name: string; logo?: string | null; size?: 'md' | 'lg' }) {
-  const box = size === 'lg' ? 'h-14' : 'h-9'
+  const box = size === 'lg' ? 'h-16' : 'h-10'
   if (logo)
     return (
-      <span className={cx('inline-flex items-center rounded-md bg-white px-1.5', box)}>
-        <img src={logo} alt={name} className="max-h-full w-auto max-w-40 object-contain" />
+      <span className={cx('inline-flex items-center scheme-dark:rounded-md scheme-dark:bg-snow/95 scheme-dark:px-2.5 scheme-dark:py-1', box)}>
+        <img src={logo} alt={name} className={cx('max-h-full w-auto object-contain', size === 'lg' ? 'max-w-56' : 'max-w-44')} />
       </span>
     )
   return (

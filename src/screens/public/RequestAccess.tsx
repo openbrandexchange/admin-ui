@@ -9,6 +9,7 @@ import { useBranding } from '../../queries/session'
 import { COUNTRIES } from '../../lib/countries'
 import { Button, Checkbox, Loading, SelectField, TextArea, TextField } from '../../ui/controls'
 import { ErrorNote, Notice } from '../../ui/feedback'
+import { IconChevronLeft } from '../../ui/icons'
 import { PublicCard } from './PublicCard'
 
 /** Public form: a retailer asks the brand for access to the portal and/or an API key. */
@@ -43,21 +44,29 @@ export function RequestAccessScreen() {
       ),
   })
 
+  const backToLogin = (
+    <Link to="/login" className="inline-flex items-center gap-1.5 text-sm font-medium text-stone-600 transition-colors hover:text-stone-900">
+      <IconChevronLeft size={16} />
+      {t('password.backToLogin')}
+    </Link>
+  )
+
   if (branding.isPending) return <Loading />
   const b = branding.data
   if (b && !b.access_requests_enabled)
     return (
-      <PublicCard title={t('request.title', { brand: b.name })}>
-        <Notice>{t('request.closed')}</Notice>
-      </PublicCard>
+      <div className="space-y-4">
+        {backToLogin}
+        <PublicCard title={t('request.title', { brand: b.name })}>
+          <Notice>{t('request.closed')}</Notice>
+        </PublicCard>
+      </div>
     )
   if (send.isSuccess)
     return (
       <PublicCard title={t('request.sentTitle')}>
         <Notice tone="ok">{t('request.sent', { brand: b?.name ?? '', email: f.email.trim() })}</Notice>
-        <Link to="/login" className="text-sm underline underline-offset-2">
-          {t('password.backToLogin')}
-        </Link>
+        {backToLogin}
       </PublicCard>
     )
 
@@ -73,7 +82,9 @@ export function RequestAccessScreen() {
   const publishedBrands = b?.brands ?? []
 
   return (
-    <PublicCard title={t('request.title', { brand: b?.name ?? '' })} intro={t('request.intro')}>
+    <div className="space-y-4">
+      {backToLogin}
+      <PublicCard title={t('request.title', { brand: b?.name ?? '' })} intro={t('request.intro')}>
       <form
         className="space-y-4"
         noValidate
@@ -131,5 +142,6 @@ export function RequestAccessScreen() {
         </Button>
       </form>
     </PublicCard>
+    </div>
   )
 }

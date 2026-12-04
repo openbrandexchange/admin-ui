@@ -47,23 +47,21 @@ export function PublicFrame({ branding, known = true, children }: { branding: Pu
   const Main = preview ? 'div' : 'main'
 
   const header = (
-    <header className="flex items-center justify-between gap-4 px-4 py-4 @[40rem]:px-8">
-      {/* As tall as the brand mark from the first frame: the page below never moves when the brand arrives. */}
-      <div className="flex min-h-10 min-w-0 items-center gap-3">
-        {showBrand && <BrandMark name={branding.name} logo={branding.logo_url} />}
-        {showBrand && (
-          <p className="min-w-0 leading-tight">
-            <span className="display block truncate text-lg text-stone-900">{title.brand}</span>
-            <span className="block truncate text-xs text-stone-500">{title.word}</span>
-          </p>
-        )}
-      </div>
+    <header className="flex items-center justify-end gap-4 px-4 py-4 @[40rem]:px-8">
       <LanguageSwitcher />
     </header>
   )
+  const brandHeader = showBrand && (
+    <div className={cx('flex flex-col gap-2.5', split ? 'items-start text-left' : 'items-center text-center')}>
+      <BrandMark name={branding.name} logo={branding.logo_url} size="lg" />
+      {!branding.logo_url && <p className="display text-2xl text-stone-900">{title.brand}</p>}
+      <p className="text-[11px] font-medium tracking-[0.16em] uppercase text-stone-500">{title.word}</p>
+    </div>
+  )
   const content = (
-    <Main id={preview ? undefined : 'main'} tabIndex={preview ? undefined : -1} className={cx('flex flex-1 justify-center px-4 pb-12', split ? 'items-center pt-6' : 'items-start pt-4 @[40rem]:pt-12')}>
+    <Main id={preview ? undefined : 'main'} tabIndex={preview ? undefined : -1} className={cx('flex flex-1 justify-center px-4 pb-12', split ? 'items-center pt-4' : 'items-start pt-4 @[40rem]:pt-10')}>
       <div className={cx('w-full space-y-6', split ? 'max-w-sm' : 'max-w-md')}>
+        {brandHeader}
         <InMainContext.Provider value={true}>{children}</InMainContext.Provider>
       </div>
     </Main>

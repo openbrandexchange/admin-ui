@@ -89,13 +89,21 @@ export function PortalShell() {
         )}
         <Header className="sticky top-0 z-20 border-b border-stone-200 bg-white/92 backdrop-blur-md">
           {/* A fixed height: the bar is the same whether the brand has a logo, a long name or nothing yet. */}
-          <div className={cx(PORTAL_CONTAINER, 'flex h-14 items-center gap-6 @[40rem]:h-15')}>
-            <Link to="/" className="flex min-w-0 shrink-0 items-center gap-3" aria-label={title.full}>
+          <div className={cx(PORTAL_CONTAINER, 'flex h-15 items-center gap-6 @[40rem]:h-16')}>
+            <Link to="/" className="flex min-w-0 shrink-0 items-center gap-3.5" aria-label={title.full}>
               {branding && <BrandMark name={title.brand} logo={branding.logo_url} />}
-              <span className="block min-w-0 leading-tight">
-                <span className="display block truncate text-lg text-stone-900">{title.brand}</span>
-                <span className="hidden truncate text-xs text-stone-500 @[40rem]:block">{branding ? title.word : ''}</span>
-              </span>
+              {branding?.logo_url ? (
+                <>
+                  <span className="sr-only">{title.brand}</span>
+                  <span aria-hidden="true" className="hidden h-5 w-px bg-stone-200 @[40rem]:block" />
+                  <span className="hidden truncate text-[11px] font-medium tracking-[0.14em] uppercase text-stone-500 @[40rem]:block">{title.word}</span>
+                </>
+              ) : (
+                <span className="block min-w-0 leading-tight">
+                  <span className="display block truncate text-lg text-stone-900">{title.brand}</span>
+                  <span className="hidden truncate text-xs text-stone-500 @[40rem]:block">{branding ? title.word : ''}</span>
+                </span>
+              )}
             </Link>
             {ready && (
               <NavList label={t('portal.nav.label')} className="ml-auto hidden items-center gap-5 @5xl:flex">
