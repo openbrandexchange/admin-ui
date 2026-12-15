@@ -5,7 +5,8 @@ import { useMutation } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { downloadExcel, downloadFile } from '../../lib/download'
-import { usePref } from '../../lib/prefs'
+import { LARGE_DOWNLOAD_THRESHOLD } from '../../lib/collections'
+import { sinceDays, usePref } from '../../lib/prefs'
 import { csvDelimiter } from '../../i18n/languages'
 import { useCreateDownloadJob, useViewer } from '../../queries/portal'
 import type { DownloadJobInput } from '../../api/types'
@@ -112,12 +113,14 @@ export function BackgroundZipDialog({
   input,
   title,
   description,
+  total,
 }: {
   open: boolean
   onClose: () => void
   input: Omit<DownloadJobInput, 'variant' | 'include_data_csv'>
   title: ReactNode
   description?: ReactNode
+  total?: number
 }) {
   const { t } = useTranslation()
   const [variant] = useVariant()
@@ -125,9 +128,19 @@ export function BackgroundZipDialog({
   const [withCsv, setWithCsv] = useState(true)
   const create = useCreateDownloadJob()
   const canCsv = !!viewer.data?.permissions.article_data_export
+  const showLargeShortcut = total !== undefined && total >= LARGE_DOWNLOAD_THRESHOLD && input.source === 'filter' && !input.filter?.updated_since
   const close = () => {
     create.reset()
     onClose()
+  }
+  const startRecent = () => {
+    if (input.source !== 'filter') return
+    create.mutate({
+      ...input,
+      filter: { ...input.filter, updated_since: sinceDays(30) },
+      variant,
+      include_data_csv: canCsv && withCsv,
+    })
   }
   return (
     <Dialog
@@ -154,6 +167,15 @@ export function BackgroundZipDialog({
       ) : (
         <>
           {description && <p className="text-sm text-stone-600">{description}</p>}
+          {showLargeShortcut && (
+            <div className="space-y-2.5 rounded-control border border-stone-200 bg-stone-50 p-3.5">
+              <p className="text-xs text-stone-700">{t('portal.jobs.largeHint')}</p>
+              <Button variant="primary" size="sm" loading={create.isPending} onClick={startRecent}>
+                <IconDownload size={15} />
+                {t('portal.jobs.recentOnly')}
+              </Button>
+            </div>
+          )}
           <div className="space-y-2">
             <VariantPicker />
             <VariantHelp />

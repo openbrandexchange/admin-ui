@@ -39,6 +39,8 @@ export const IconChevronDown = (p: IconProps) => svg(<path d="m6 9 6 6 6-6" />, 
 export const IconChevronLeft = (p: IconProps) => svg(<path d="m15 6-6 6 6 6" />, p)
 export const IconArrowUp = (p: IconProps) => svg(<><path d="M12 19V5" /><path d="m6 11 6-6 6 6" /></>, p)
 export const IconArrowDown = (p: IconProps) => svg(<><path d="M12 5v14" /><path d="m6 13 6 6 6-6" /></>, p)
+export const IconArrowRight = (p: IconProps) => svg(<><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></>, p)
+export const IconVideo = (p: IconProps) => svg(<><rect x="3" y="6" width="13" height="12" rx="2" /><path d="m16 10 5-3v10l-5-3z" /></>, p)
 export const IconTrash = (p: IconProps) => svg(<><path d="M4 7h16" /><path d="M10 11v6M14 11v6" /><path d="M6 7l1 13h10l1-13" /><path d="M9 7V4h6v3" /></>, p)
 export const IconExternal = (p: IconProps) => svg(<><path d="M14 4h6v6" /><path d="M20 4 11 13" /><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></>, p)
 export const IconBox = (p: IconProps) => svg(<><path d="M4 8l8-4 8 4v8l-8 4-8-4z" /><path d="M4 8l8 4 8-4" /><path d="M12 12v8" /></>, p)

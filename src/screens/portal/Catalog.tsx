@@ -14,6 +14,7 @@ import { Button, Segmented, cx } from '../../ui/controls'
 import { Dialog, EmptyState, ErrorNote, LoadMore, Notice } from '../../ui/feedback'
 import { IconDownload, IconSearch, IconX } from '../../ui/icons'
 import { BackgroundZipDialog, CsvButton } from './DownloadTools'
+import { CollectionRail } from './CollectionRail'
 import { ActiveFilters, FilterPanel, activeFilterCount } from './Filters'
 import { GRID, ProductTile, TileSkeleton } from './ProductTile'
 import { QuickView } from './QuickView'
@@ -53,6 +54,8 @@ export function CatalogScreen() {
   const filter = toFilter(search)
   const products = useInfiniteQuery(portalProductsQuery(filter))
   const facets = useQuery(facetsQuery(filter))
+  // Unfiltered collections keep the drop rail stable in place while the reader filters or searches.
+  const allFacets = useQuery(facetsQuery({}))
   const { selected, toggle, full, max, error: toggleError, setSelection } = useSelectionToggle()
   const [pref, setPref] = usePref<Density>('obx.density', DENSITIES, theme.density)
   // The brand's choice in the preview; the retailer's own choice in the portal.
@@ -123,6 +126,8 @@ export function CatalogScreen() {
           </CsvButton>
         </div>
       </div>
+
+      <CollectionRail collections={allFacets.data?.collections ?? facets.data?.collections} loading={allFacets.isPending && facets.isPending} search={search} onChange={update} />
 
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative min-w-0 flex-1 basis-64">
@@ -247,6 +252,7 @@ export function CatalogScreen() {
         onClose={() => setZipOpen(false)}
         title={t('portal.catalog.downloadAllTitle', { count: total })}
         description={t('portal.catalog.downloadAllIntro')}
+        total={total}
         input={{ source: 'filter', filter }}
       />
     </div>
