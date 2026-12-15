@@ -70,7 +70,7 @@ export function CollectionMediaSection({ collection }: { collection: string }) {
                   <button
                     type="button"
                     onClick={() => setActive(film)}
-                    className={cx(buttonClass('secondary'), 'h-10 bg-white/95 px-4 text-stone-900 hover:bg-white')}
+                    className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-control bg-white/95 px-4 text-sm font-medium text-stone-900 shadow-xs transition-colors hover:bg-white focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
                   >
                     <IconVideo size={15} />
                     {t('portal.media.play')}
@@ -79,7 +79,7 @@ export function CollectionMediaSection({ collection }: { collection: string }) {
                     <a
                       href={film.download_url}
                       download
-                      className={cx(buttonClass('secondary'), 'h-10 border-white/30 bg-black/55 px-4 text-white backdrop-blur-xs hover:bg-black/75')}
+                      className="inline-flex h-10 items-center justify-center gap-2 rounded-control border border-white/40 bg-black/65 px-4 text-sm font-medium text-white backdrop-blur-xs transition-colors hover:bg-black/85 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
                     >
                       <IconDownload size={15} />
                       {t('portal.jobs.download')}
