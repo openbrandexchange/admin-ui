@@ -68,6 +68,12 @@ const inviteRoute = createRoute({
   component: lazyRouteComponent(() => import('./screens/public/Invite'), 'InviteScreen'),
 })
 
+const joinRoute = createRoute({
+  getParentRoute: () => publicLayout,
+  path: 'join/$token',
+  component: lazyRouteComponent(() => import('./screens/public/Join'), 'JoinScreen'),
+})
+
 const requestAccessRoute = createRoute({
   getParentRoute: () => publicLayout,
   path: 'request-access',
@@ -299,7 +305,7 @@ export const adminSettingsRoute = createRoute({
 })
 
 const routeTree = rootRoute.addChildren([
-  publicLayout.addChildren([setupRoute, loginRoute, forgotRoute, resetRoute, inviteRoute, requestAccessRoute]),
+  publicLayout.addChildren([setupRoute, loginRoute, forgotRoute, resetRoute, inviteRoute, joinRoute, requestAccessRoute]),
   portalLayout.addChildren([homeRoute, catalogRoute, portalProductRoute, selectionRoute, eanRoute, downloadsRoute, accountRoute]),
   adminLayout.addChildren([
     adminHome,

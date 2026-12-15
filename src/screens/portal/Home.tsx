@@ -130,7 +130,7 @@ function Hero({ block, text }: { block: HeroBlock; text: T }) {
   const band = !!src && overlay === 'none'
   return (
     <section className={cx('relative isolate flex overflow-hidden', band ? 'flex-col @5xl:flex-row' : '', block.height === 'medium' ? '@5xl:min-h-[28rem]' : '@5xl:min-h-[36rem]', !band && (block.height === 'medium' ? 'min-h-[24rem]' : 'min-h-[30rem]'), !src && 'bg-accent-soft')}>
-      {src && <FadeImg src={src} alt="" className={cx('-z-10 w-full object-cover', band ? 'h-64 @[40rem]:h-80 @5xl:absolute @5xl:inset-0 @5xl:h-full' : 'absolute inset-0 size-full')} />}
+      {src && <FadeImg src={src} alt="" className={cx('-z-10 w-full object-cover object-[50%_20%]', band ? 'h-64 @[40rem]:h-80 @5xl:absolute @5xl:inset-0 @5xl:h-full' : 'absolute inset-0 size-full')} />}
       {overlay === 'dark' && <div aria-hidden="true" className={cx('absolute inset-0 -z-10', centre ? 'bg-black/45' : 'bg-gradient-to-r from-black/65 via-black/35 to-black/5 rtl:bg-gradient-to-l')} />}
       {overlay === 'light' && <div aria-hidden="true" className={cx('absolute inset-0 -z-10', centre ? 'bg-white/60' : 'bg-gradient-to-r from-white/85 via-white/55 to-white/0 rtl:bg-gradient-to-l')} />}
       <div className={cx(CONTAINER, 'flex py-10 @5xl:items-center @5xl:py-20', band ? 'items-start' : 'items-end', centre && 'justify-center text-center')}>

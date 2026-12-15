@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
 import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
@@ -18,6 +18,8 @@ import { CollectionRail } from './CollectionRail'
 import { ActiveFilters, FilterPanel, activeFilterCount } from './Filters'
 import { GRID, ProductTile, TileSkeleton } from './ProductTile'
 import { QuickView } from './QuickView'
+
+const CollectionMediaSection = lazy(() => import('./CollectionMedia').then((m) => ({ default: m.CollectionMediaSection })))
 
 export function toFilter(s: CatalogSearch): PortalFilter {
   const { new: days, ...rest } = s
@@ -128,6 +130,12 @@ export function CatalogScreen() {
       </div>
 
       <CollectionRail collections={allFacets.data?.collections ?? facets.data?.collections} loading={allFacets.isPending && facets.isPending} search={search} onChange={update} />
+
+      {search.collection?.length === 1 && (
+        <Suspense fallback={null}>
+          <CollectionMediaSection collection={search.collection[0]} />
+        </Suspense>
+      )}
 
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative min-w-0 flex-1 basis-64">

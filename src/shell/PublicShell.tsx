@@ -83,7 +83,7 @@ export function PublicFrame({ branding, known = true, children }: { branding: Pu
             // would share the spare room and open a gap under the image on a short page).
             <div className="grid flex-1 grid-rows-[auto_1fr] @5xl:grid-cols-2 @5xl:grid-rows-1">
               <div className="relative h-44 overflow-hidden @[40rem]:h-64 @5xl:h-auto">
-                <FadeImg src={image} alt="" className="absolute inset-0 size-full object-cover" />
+                <FadeImg src={image} alt="" className="absolute inset-0 size-full object-cover object-[50%_20%]" />
               </div>
               <div className="flex min-w-0 flex-col bg-white">
                 {header}
