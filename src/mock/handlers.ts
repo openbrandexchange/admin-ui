@@ -274,11 +274,22 @@ function portalProducts(d: MockDb, u: MockUser, f: Filter, skip?: keyof Filter) 
     .sort((a, b) => b.updated_at.localeCompare(a.updated_at) || a.style_number.localeCompare(b.style_number))
 }
 
-function facet(values: { value: string | null | undefined; label?: unknown; hex?: string | null }[]) {
-  const m = new Map<string, { value: string; label?: unknown; hex?: string | null; count: number }>()
+function facet(values: { value: string | null | undefined; label?: unknown; hex?: string | null; cover_url?: string | null; season?: string | null; video_count?: number | null; released_at?: string | null }[]) {
+  const m = new Map<string, { value: string; label?: unknown; hex?: string | null; cover_url?: string | null; season?: string | null; video_count?: number | null; released_at?: string | null; count: number }>()
   for (const v of values) {
     if (!v.value) continue
-    const cur = m.get(v.value) ?? { value: v.value, label: v.label, ...(v.hex !== undefined && { hex: v.hex }), count: 0 }
+    const cur = m.get(v.value) ?? {
+      value: v.value,
+      label: v.label,
+      ...(v.hex !== undefined && { hex: v.hex }),
+      ...(v.cover_url !== undefined && { cover_url: v.cover_url }),
+      ...(v.season !== undefined && { season: v.season }),
+      ...(v.video_count !== undefined && { video_count: v.video_count }),
+      ...(v.released_at !== undefined && { released_at: v.released_at }),
+      count: 0,
+    }
+    if (!cur.cover_url && v.cover_url) cur.cover_url = v.cover_url
+    if (!cur.season && v.season) cur.season = v.season
     cur.count++
     m.set(v.value, cur)
   }
@@ -1403,7 +1414,7 @@ export const handlers = [
         item_types: facet(of('item_type').map((p) => ({ value: p.item_type }))),
         colors: facet(of('color').flatMap((p) => p.colors.map((c) => ({ value: c.code, label: c.name ?? c.code, hex: c.hex ?? null })))),
         seasons: facet(of('season').map((p) => ({ value: p.season }))),
-        collections: facet(of('collection').map((p) => ({ value: p.collection }))),
+        collections: facet(of('collection').map((p) => ({ value: p.collection, cover_url: p.thumb_url ?? null, season: p.season ?? null }))),
         target_groups: facet(of('target_group').map((p) => ({ value: p.target_group }))),
         // The qualifiers' names from the vocabulary (LocalizedText); a code outside it has none.
         qualifiers: facet(

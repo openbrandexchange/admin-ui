@@ -73,8 +73,18 @@ export type PortalViewer = Omit<S['PortalViewer'], 'branding'> & { branding: Por
 export interface WithHex {
   hex?: string | null
 }
+/**
+ * Optional collection showcase fields (proposal 0012, additive to spec 0.3.1/0.4.0).
+ * A node that does not send them gets the standard text pills and season inference.
+ */
+export interface WithCollectionShowcase {
+  cover_url?: string | null
+  video_count?: number | null
+  season?: string | null
+  released_at?: string | null
+}
 export type PortalProductSummary = Omit<S['PortalProductSummary'], 'colors'> & { colors: (S['PortalProductSummary']['colors'][number] & WithHex)[] }
-export type FacetValue = S['FacetValue'] & WithHex
+export type FacetValue = S['FacetValue'] & WithHex & WithCollectionShowcase
 export type Facets = { [K in keyof S['Facets']]: FacetValue[] }
 export type Selection = S['Selection']
 export type DownloadJob = S['DownloadJob']

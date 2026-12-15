@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import type { FacetValue, Facets } from '../../api/types'
 import { localized } from '../../lib/localized'
+import { orderCollections } from '../../lib/collections'
 import { humanize } from '../../lib/prefs'
 import { swatchHex } from '../../lib/swatch'
 import { QUALIFIERS } from '../../lib/vocab'
@@ -92,7 +93,8 @@ export function FilterPanel({ facets, search, onChange }: { facets: Facets | und
         ))}
       {GROUPS.map(({ key, facet, enumPrefix, family }) => {
         // Claims in the vocabulary's order (organic, in conversion, recycled, pre-/post-consumer, ...), so related ones stay together.
-        const values = family === 'qualifier' ? byVocabulary(facets?.[facet] ?? []) : (facets?.[facet] ?? [])
+        // Collections follow natural drop ordering (newest season first, Drop 1..N).
+        const values = family === 'qualifier' ? byVocabulary(facets?.[facet] ?? []) : key === 'collection' ? orderCollections(facets?.[facet] ?? []) : (facets?.[facet] ?? [])
         const chosen = search[key] ?? []
         if (!values.length && !chosen.length) return null
         return (
