@@ -9,7 +9,7 @@ import { http, HttpResponse } from 'msw'
 import { initI18n } from '../src/i18n'
 import type { FacetValue } from '../src/api/types'
 import { groupCollectionsBySeason, orderCollections, pickActiveSeason } from '../src/lib/collections'
-import { CollectionRail } from '../src/screens/portal/CollectionRail'
+import { CollectionRail, CollectionShowcase } from '../src/screens/portal/CollectionRail'
 import { BackgroundZipDialog } from '../src/screens/portal/DownloadTools'
 import { server } from './setup'
 
@@ -81,15 +81,15 @@ describe('collection ordering & season grouping', () => {
   })
 })
 
-describe('CollectionRail UI', () => {
-  it('renders editorial cover cards with video badge when unfiltered and switches drop on click', async () => {
+describe('CollectionShowcase & CollectionRail UI', () => {
+  it('renders editorial cover cards with video badge in natural order and calls onSelect', async () => {
     const user = userEvent.setup()
-    const onChange = vi.fn()
-    const collections: FacetValue[] = [
+    const onSelect = vi.fn()
+    const collections: FacetValue[] = orderCollections([
       { value: 'SS27 Drop 2', count: 71, cover_url: '/img/d2.jpg', video_count: 2 },
       { value: 'SS27 Drop 1', count: 70, cover_url: '/img/d1.jpg', video_count: 0 },
-    ]
-    renderWithProviders(<CollectionRail collections={collections} search={{}} onChange={onChange} unfiltered />)
+    ])
+    renderWithProviders(<CollectionShowcase collections={collections} onSelect={onSelect} />)
 
     const buttons = await screen.findAllByRole('button')
     expect(buttons[0]).toHaveTextContent('SS27 Drop 1')
@@ -97,7 +97,7 @@ describe('CollectionRail UI', () => {
     expect(screen.getByLabelText(/video/i)).toBeInTheDocument()
 
     await user.click(buttons[1])
-    expect(onChange).toHaveBeenCalledWith({ collection: ['SS27 Drop 2'] })
+    expect(onSelect).toHaveBeenCalledWith('SS27 Drop 2')
   })
 
   it('shows season switcher and caps rail at 6 drops for 24-drop catalogue', async () => {
@@ -107,7 +107,7 @@ describe('CollectionRail UI', () => {
     for (const s of ['SS27', 'AW26', 'SS26', 'AW25']) {
       for (let d = 1; d <= 6; d++) collections.push({ value: `${s} Drop ${d}`, count: 25 })
     }
-    renderWithProviders(<CollectionRail collections={collections} search={{ collection: ['SS26 Drop 4'] }} onChange={onChange} unfiltered={false} />)
+    renderWithProviders(<CollectionRail collections={collections} search={{ collection: ['SS26 Drop 4'] }} onChange={onChange} />)
 
     expect(await screen.findByRole('button', { name: 'SS26' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: /SS26 Drop 4/ })).toHaveAttribute('aria-pressed', 'true')

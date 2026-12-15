@@ -8,25 +8,106 @@ import type { CatalogSearch } from '../../router'
 import { cx } from '../../ui/controls'
 import { Dialog } from '../../ui/feedback'
 import { IconArrowRight, IconVideo } from '../../ui/icons'
-import { FadeImg } from '../../ui/media'
+import { FadeImg, Skeleton } from '../../ui/media'
 import { useFacetLabel } from './Filters'
 
+/**
+ * Editorial 4:5 collection cards with campaign cover image, video badge and article count.
+ * Used on start-page showcases without shifting the catalog grid on filter changes.
+ */
+export function CollectionShowcase({
+  collections,
+  onSelect,
+}: {
+  collections: readonly FacetValue[]
+  onSelect: (value: string) => void
+}) {
+  const { t, i18n } = useTranslation()
+  const label = useFacetLabel()
+  const visible = collections.slice(0, MAX_RAIL_COLLECTIONS)
+  if (!visible.length) return null
+  return (
+    <ul
+      className={cx(
+        'grid grid-cols-2 gap-3 @5xl:gap-4',
+        visible.length <= 3 ? '@3xl:grid-cols-3' : visible.length === 4 ? '@3xl:grid-cols-2 @5xl:grid-cols-4' : '@3xl:grid-cols-3 @6xl:grid-cols-6',
+      )}
+    >
+      {visible.map((c) => {
+        const name = label(c)
+        const hasVideo = (c.video_count ?? 0) > 0
+        return (
+          <li key={c.value}>
+            <button
+              type="button"
+              onClick={() => onSelect(c.value)}
+              className="group relative block aspect-[4/5] w-full overflow-hidden rounded-[var(--radius-image)] border border-stone-200/80 bg-stone-100 text-left shadow-xs transition-[transform,box-shadow] duration-200 hover:shadow-md focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none active:scale-[0.99]"
+            >
+              {c.cover_url ? (
+                <FadeImg src={c.cover_url} alt="" loading="lazy" className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:group-hover:scale-100" />
+              ) : (
+                <span aria-hidden="true" className="block size-full bg-gradient-to-br from-stone-200 to-stone-300" />
+              )}
+              <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/70 via-black/30 to-transparent" />
+              {hasVideo && (
+                <span
+                  title={t('portal.collections.videoBadge')}
+                  aria-label={t('portal.collections.videoBadge')}
+                  className="absolute top-2.5 left-2.5 inline-flex size-7 items-center justify-center rounded-md bg-black/55 text-white backdrop-blur-xs"
+                >
+                  <IconVideo size={14} />
+                </span>
+              )}
+              <span
+                aria-hidden="true"
+                className="absolute top-2.5 right-2.5 inline-flex size-7 items-center justify-center rounded-md bg-black/45 text-white backdrop-blur-xs transition-transform duration-150 group-hover:translate-x-0.5"
+              >
+                <IconArrowRight size={14} />
+              </span>
+              <span className="absolute inset-x-3.5 bottom-3 block text-snow">
+                <span className="block truncate text-base font-semibold leading-tight">{name}</span>
+                <span className="mt-0.5 block text-xs text-white/85 tabular-nums">
+                  {t('portal.catalog.count', { count: c.count, formatted: formatNumber(c.count, i18n.language) })}
+                </span>
+              </span>
+            </button>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+/**
+ * Compact single-row collection rail above the catalog grid: keeps a fixed height
+ * while loading and across filter changes so the catalog grid never jumps (CLS = 0).
+ */
 export function CollectionRail({
   collections,
+  loading,
   search,
   onChange,
-  unfiltered,
 }: {
   collections: FacetValue[] | undefined
+  loading?: boolean
   search: CatalogSearch
   onChange: (next: CatalogSearch) => void
-  /** True when no collection, filter or search term is active (shows editorial cover cards when available). */
-  unfiltered: boolean
 }) {
   const { t, i18n } = useTranslation()
   const label = useFacetLabel()
   const [seasonPick, setSeasonPick] = useState<{ forCollection: string | undefined; season: string } | null>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
+
+  if (loading && !collections) {
+    return (
+      <div aria-hidden="true" className="flex h-9 items-center gap-2 overflow-hidden">
+        <Skeleton className="h-9 w-14 rounded-full" />
+        <Skeleton className="h-9 w-32 rounded-full" />
+        <Skeleton className="h-9 w-28 rounded-full" />
+        <Skeleton className="h-9 w-32 rounded-full" />
+      </div>
+    )
+  }
 
   if (!collections || collections.length < 2) return null
 
@@ -44,139 +125,82 @@ export function CollectionRail({
   }
 
   const seasonLabel = (key: string) => key || t('portal.collections.otherSeason')
-  const showCoverCards = unfiltered && visibleItems.some((c) => !!c.cover_url)
 
   return (
-    <div className="space-y-3" aria-label={t('portal.collections.title')}>
-      {useSeasonTabs && (
-        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t('portal.filters.season')}>
-          {groups.map((g) => {
-            const on = g.key === activeSeason
-            return (
-              <button
-                key={g.key || '__other'}
-                type="button"
-                aria-pressed={on}
-                onClick={() => setSeasonPick({ forCollection: activeCollection, season: g.key })}
-                className={cx(
-                  'h-8 rounded-full border px-3 text-xs font-semibold tracking-wide transition-[color,background-color,border-color,scale] duration-150 active:scale-[0.96]',
-                  on ? 'border-stone-900 bg-stone-900 text-white' : 'border-stone-200 bg-white text-stone-700 hover:border-stone-400 hover:text-stone-900',
-                )}
-              >
-                {seasonLabel(g.key)}
-              </button>
-            )
-          })}
-        </div>
-      )}
-
-      {showCoverCards ? (
-        <div className="space-y-3">
-          <ul
-            className={cx(
-              'grid grid-cols-2 gap-3 @5xl:gap-4',
-              visibleItems.length <= 3 ? '@3xl:grid-cols-3' : visibleItems.length === 4 ? '@3xl:grid-cols-2 @5xl:grid-cols-4' : '@3xl:grid-cols-3 @6xl:grid-cols-6',
-            )}
-          >
-            {visibleItems.map((c) => {
-              const name = label(c)
-              const hasVideo = (c.video_count ?? 0) > 0
-              return (
-                <li key={c.value}>
+    <div aria-label={t('portal.collections.title')}>
+      <div className="flex h-9 items-center gap-2 overflow-x-auto">
+        {useSeasonTabs && (
+          <>
+            <div className="flex shrink-0 items-center gap-1" role="group" aria-label={t('portal.filters.season')}>
+              {groups.map((g) => {
+                const on = g.key === activeSeason
+                return (
                   <button
+                    key={g.key || '__other'}
                     type="button"
-                    onClick={() => selectCollection(c.value)}
-                    className="group relative block aspect-[4/5] w-full overflow-hidden rounded-[var(--radius-image)] border border-stone-200/80 bg-stone-100 text-left shadow-xs transition-[transform,box-shadow] duration-200 hover:shadow-md focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none active:scale-[0.99]"
+                    aria-pressed={on}
+                    onClick={() => setSeasonPick({ forCollection: activeCollection, season: g.key })}
+                    className={cx(
+                      'h-8 shrink-0 rounded-full border px-2.5 text-xs font-semibold tracking-wide transition-[color,background-color,border-color,scale] duration-150 active:scale-[0.96]',
+                      on ? 'border-stone-900 bg-stone-900 text-white' : 'border-stone-200 bg-white text-stone-700 hover:border-stone-400 hover:text-stone-900',
+                    )}
                   >
-                    {c.cover_url ? (
-                      <FadeImg src={c.cover_url} alt="" loading="lazy" className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:group-hover:scale-100" />
-                    ) : (
-                      <span aria-hidden="true" className="block size-full bg-gradient-to-br from-stone-200 to-stone-300" />
-                    )}
-                    <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/70 via-black/30 to-transparent" />
-                    {hasVideo && (
-                      <span
-                        title={t('portal.collections.videoBadge')}
-                        aria-label={t('portal.collections.videoBadge')}
-                        className="absolute top-2.5 left-2.5 inline-flex size-7 items-center justify-center rounded-md bg-black/55 text-white backdrop-blur-xs"
-                      >
-                        <IconVideo size={14} />
-                      </span>
-                    )}
-                    <span
-                      aria-hidden="true"
-                      className="absolute top-2.5 right-2.5 inline-flex size-7 items-center justify-center rounded-md bg-black/45 text-white backdrop-blur-xs transition-transform duration-150 group-hover:translate-x-0.5"
-                    >
-                      <IconArrowRight size={14} />
-                    </span>
-                    <span className="absolute inset-x-3.5 bottom-3 block text-snow">
-                      <span className="block truncate text-base font-semibold leading-tight">{name}</span>
-                      <span className="mt-0.5 block text-xs text-white/85 tabular-nums">
-                        {t('portal.catalog.count', { count: c.count, formatted: formatNumber(c.count, i18n.language) })}
-                      </span>
-                    </span>
+                    {seasonLabel(g.key)}
                   </button>
-                </li>
-              )
-            })}
-          </ul>
-          {showAllButton && (
-            <div>
-              <button
-                type="button"
-                onClick={() => setPickerOpen(true)}
-                className="inline-flex h-8 items-center rounded-full border border-stone-300 bg-white px-3 text-xs font-medium text-stone-700 transition-colors hover:border-stone-500 hover:text-stone-900"
-              >
-                {t('portal.collections.allCount', { count: collections.length })}
-              </button>
+                )
+              })}
             </div>
+            <span aria-hidden="true" className="h-5 w-px shrink-0 bg-stone-200" />
+          </>
+        )}
+        <button
+          type="button"
+          aria-pressed={!activeCollection}
+          onClick={() => selectCollection(undefined)}
+          className={cx(
+            'inline-flex h-9 shrink-0 items-center rounded-full border px-3.5 text-xs font-medium transition-[color,background-color,border-color,scale] duration-150 active:scale-[0.96]',
+            !activeCollection ? 'border-stone-900 bg-stone-900 text-white' : 'border-stone-300 bg-white text-stone-700 hover:border-stone-500 hover:text-stone-900',
           )}
-        </div>
-      ) : (
-        <div className="flex flex-wrap items-center gap-2">
+        >
+          {t('portal.collections.all')}
+        </button>
+        {visibleItems.map((c) => {
+          const on = activeCollection === c.value
+          const name = label(c)
+          const hasVideo = (c.video_count ?? 0) > 0
+          return (
+            <button
+              key={c.value}
+              type="button"
+              aria-pressed={on}
+              onClick={() => selectCollection(on ? undefined : c.value)}
+              className={cx(
+                'inline-flex h-9 max-w-56 shrink-0 items-center gap-2 rounded-full border pr-3 text-xs font-medium transition-[color,background-color,border-color,scale] duration-150 active:scale-[0.96]',
+                c.cover_url ? 'pl-1.5' : 'pl-3',
+                on ? 'border-stone-900 bg-stone-100 font-semibold text-stone-900' : 'border-stone-200 bg-white text-stone-700 hover:border-stone-400 hover:text-stone-900',
+              )}
+            >
+              {c.cover_url && <img src={c.cover_url} alt="" className="size-6 shrink-0 rounded-full object-cover" loading="lazy" />}
+              <span className="truncate">{name}</span>
+              {hasVideo && (
+                <span title={t('portal.collections.videoBadge')} aria-label={t('portal.collections.videoBadge')} className="shrink-0 text-stone-500">
+                  <IconVideo size={13} />
+                </span>
+              )}
+              <span className="shrink-0 text-stone-500 tabular-nums">· {c.count}</span>
+            </button>
+          )
+        })}
+        {showAllButton && (
           <button
             type="button"
-            aria-pressed={!activeCollection}
-            onClick={() => selectCollection(undefined)}
-            className={cx(
-              'inline-flex h-9 items-center rounded-full border px-3.5 text-xs font-medium transition-[color,background-color,border-color,scale] duration-150 active:scale-[0.96]',
-              !activeCollection ? 'border-stone-900 bg-stone-900 text-white' : 'border-stone-300 bg-white text-stone-700 hover:border-stone-500 hover:text-stone-900',
-            )}
+            onClick={() => setPickerOpen(true)}
+            className="inline-flex h-9 shrink-0 items-center rounded-full border border-stone-300 bg-white px-3 text-xs font-medium text-stone-700 transition-colors hover:border-stone-500 hover:text-stone-900"
           >
-            {t('portal.collections.all')}
+            {t('portal.collections.allCount', { count: collections.length })}
           </button>
-          {visibleItems.map((c) => {
-            const on = activeCollection === c.value
-            const name = label(c)
-            return (
-              <button
-                key={c.value}
-                type="button"
-                aria-pressed={on}
-                onClick={() => selectCollection(on ? undefined : c.value)}
-                className={cx(
-                  'inline-flex h-9 max-w-56 items-center gap-2 rounded-full border pr-3 text-xs font-medium transition-[color,background-color,border-color,scale] duration-150 active:scale-[0.96]',
-                  c.cover_url ? 'pl-1.5' : 'pl-3',
-                  on ? 'border-stone-900 bg-stone-100 font-semibold text-stone-900' : 'border-stone-200 bg-white text-stone-700 hover:border-stone-400 hover:text-stone-900',
-                )}
-              >
-                {c.cover_url && <img src={c.cover_url} alt="" className="size-6 shrink-0 rounded-full object-cover" loading="lazy" />}
-                <span className="truncate">{name}</span>
-                <span className="shrink-0 text-stone-500 tabular-nums">· {c.count}</span>
-              </button>
-            )
-          })}
-          {showAllButton && (
-            <button
-              type="button"
-              onClick={() => setPickerOpen(true)}
-              className="inline-flex h-9 items-center rounded-full border border-stone-300 bg-white px-3 text-xs font-medium text-stone-700 transition-colors hover:border-stone-500 hover:text-stone-900"
-            >
-              {t('portal.collections.allCount', { count: collections.length })}
-            </button>
-          )}
-        </div>
-      )}
+        )}
+      </div>
 
       <Dialog open={pickerOpen} onClose={() => setPickerOpen(false)} title={t('portal.collections.allCount', { count: collections.length })}>
         <div className="max-h-[65dvh] space-y-5 overflow-y-auto pr-1">
