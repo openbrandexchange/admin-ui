@@ -83,6 +83,26 @@ export interface WithCollectionShowcase {
   season?: string | null
   released_at?: string | null
 }
+/** Optional collection-level campaign film, reels and stills (additive). */
+export interface CollectionMediaItem {
+  id: string
+  kind: 'film' | 'reel' | 'still'
+  title?: string | null
+  url: string
+  poster_url?: string | null
+  download_url?: string | null
+  duration_seconds?: number | null
+  width?: number | null
+  height?: number | null
+}
+export interface CollectionMediaResponse {
+  items: CollectionMediaItem[]
+}
+/** Reusable self-signup join link metadata (`GET /admin/api/join/{token}`). */
+export interface JoinLinkInfo {
+  portal_name?: string | null
+  expires_at?: string | null
+}
 export type PortalProductSummary = Omit<S['PortalProductSummary'], 'colors'> & { colors: (S['PortalProductSummary']['colors'][number] & WithHex)[] }
 export type FacetValue = S['FacetValue'] & WithHex & WithCollectionShowcase
 export type Facets = { [K in keyof S['Facets']]: FacetValue[] }
