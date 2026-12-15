@@ -104,7 +104,7 @@ export function JoinScreen() {
           }
         }}
       >
-        <TextField label={t('requestAccess.company')} value={shopName} onChange={(e) => setShopName(e.target.value)} autoComplete="organization" error={touched && !shopName.trim() ? t('validate.required') : null} />
+        <TextField label={t('fields.shopName')} value={shopName} onChange={(e) => setShopName(e.target.value)} autoComplete="organization" error={touched && !shopName.trim() ? t('validate.required') : null} />
         <TextField label={t('fields.yourName')} value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" error={touched && !name.trim() ? t('validate.required') : null} />
         <TextField label={t('fields.email')} type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" error={touched && !validEmail ? t('validate.email') : null} />
         <NewPasswordFields password={password} setPassword={setPassword} confirm={confirm} setConfirm={setConfirm} touched={touched} />
