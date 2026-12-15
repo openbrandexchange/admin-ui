@@ -67,7 +67,10 @@ export async function downloadFile(path: string, query?: Record<string, unknown>
  * turned into .xlsx in the browser with the same columns in the same order.
  */
 export async function downloadExcel(path: string, query?: Record<string, unknown>): Promise<string> {
-  const [res, { csvToXlsx, XLSX_TYPE }] = await Promise.all([fetchOk(path, { ...query, delimiter: 'comma' }), import('./xlsx')])
+  const [res, { csvToXlsx, XLSX_TYPE }] = await Promise.all([
+    fetchOk(path, { ...query, delimiter: 'comma', download_format: 'xlsx' }),
+    import('./xlsx'),
+  ])
   const xlsx = await csvToXlsx(await res.text())
   const file = nameOf(res, 'products.csv').replace(/\.csv$/i, '') + '.xlsx'
   saveBlob(new Blob([xlsx as BlobPart], { type: XLSX_TYPE }), file)
