@@ -18,6 +18,7 @@ The retailer portal, steadier and tighter. Two additive members a node may send 
 
 ### Changed
 
+- The retailer gallery follows the photo’s proportions and shows a thumbnail while the larger image loads. Portrait tiles and previews fill the frame with model photos, while the gallery keeps packshots fully visible.
 - **One page column.** The portal's header, pages and footer share one column of 96 rem, so the filter rail, the grid and the article page stay one block on a wide monitor. The header is one fixed height (60 px, 56 px on a phone); the filter rail is 14 rem; form and list pages (selection, downloads, order) read in a narrower column. Small tiles are five across at full width (were six), page titles use one size on every portal page, buttons give a slight press, and state changes animate named properties only.
 - The count of articles sits on one line with the chosen filters, above the grid; the selection's count is always in the navigation (a quiet 0 until something is chosen).
 
