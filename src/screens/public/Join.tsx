@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
-import type { JoinLinkInfo, Session } from '../../api/types'
-import { apiUrl, getCsrfToken } from '../../api/client'
+import type { JoinLinkInfo, Problem, Session } from '../../api/types'
+import { ApiError, apiUrl, getCsrfToken } from '../../api/client'
 import { passwordProblem } from '../../lib/validate'
 import { useBranding, useSessionSetter } from '../../queries/session'
 import { Button, Loading, TextField } from '../../ui/controls'
@@ -26,8 +26,8 @@ async function submitJoin(token: string, body: { shop_name: string; name: string
     body: JSON.stringify(body),
   })
   if (!res.ok) {
-    const err = (await res.json().catch(() => null)) as { detail?: string; title?: string } | null
-    throw new Error(err?.detail || err?.title || `HTTP ${res.status}`)
+    const err = (await res.json().catch(() => null)) as Problem | null
+    throw new ApiError(res.status, err, res.statusText || `HTTP ${res.status}`)
   }
   return (await res.json()) as Session
 }
@@ -109,6 +109,16 @@ export function JoinScreen() {
         <TextField label={t('fields.email')} type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" error={touched && !validEmail ? t('validate.email') : null} />
         <NewPasswordFields password={password} setPassword={setPassword} confirm={confirm} setConfirm={setConfirm} touched={touched} />
         <ErrorNote error={accept.error} />
+        {accept.error instanceof ApiError && accept.error.code === 'email_in_use' && (
+          <div className="flex flex-wrap items-center justify-center gap-4 text-sm">
+            <Link to="/login" className="font-medium text-accent-strong underline underline-offset-2">
+              {t('login.submit')}
+            </Link>
+            <Link to="/forgot-password" className="text-stone-600 underline underline-offset-2 hover:text-stone-900">
+              {t('login.forgot')}
+            </Link>
+          </div>
+        )}
         <Button type="submit" variant="primary" className="w-full" loading={accept.isPending}>
           {t('join.submit')}
         </Button>
