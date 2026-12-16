@@ -55,6 +55,7 @@ export const IconUser = (p: IconProps) => svg(<><circle cx="12" cy="8.5" r="3.8"
 export const IconSparkle = (p: IconProps) => svg(<path d="M12 3.5 13.9 9l5.6 1.9-5.6 1.9L12 18.5l-1.9-5.7L4.5 10.9 10.1 9z" />, p)
 export const IconClock = (p: IconProps) => svg(<><circle cx="12" cy="12" r="8" /><path d="M12 8v4.5l3 1.8" /></>, p)
 export const IconEye = (p: IconProps) => svg(<><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="2.8" /></>, p)
+export const IconEyeOff = (p: IconProps) => svg(<><path d="M3 3l18 18" /><path d="M10.6 10.6a2.8 2.8 0 0 0 3.8 3.8" /><path d="M9.9 5.8A9.8 9.8 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-3.3 4.3" /><path d="M6.4 7.7A16.5 16.5 0 0 0 2.5 12S6 18.5 12 18.5c1.5 0 2.9-.4 4.1-1" /></>, p)
 export const IconMenu = (p: IconProps) => svg(<path d="M4 7h16M4 12h16M4 17h16" />, p)
 export const IconGlobe = (p: IconProps) => svg(<><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c2.5 2.6 3.6 5.4 3.6 8.5s-1.1 5.9-3.6 8.5c-2.5-2.6-3.6-5.4-3.6-8.5S9.5 6.1 12 3.5z" /></>, p)
 export const IconLogout = (p: IconProps) => svg(<><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" /><path d="M10 16l-4-4 4-4" /><path d="M6 12h10" /></>, p)

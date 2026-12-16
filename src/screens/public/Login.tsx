@@ -6,6 +6,7 @@ import { setLanguage } from '../../i18n'
 import { isLang } from '../../i18n/languages'
 import { localized } from '../../lib/localized'
 import { portalText, usePortalTitle } from '../../lib/branding'
+import { emailProblem } from '../../lib/validate'
 import type { PublicBranding } from '../../api/types'
 import { PublicFrame } from '../../shell/PublicShell'
 import { Button, TextField } from '../../ui/controls'
@@ -24,6 +25,7 @@ export function LoginScreen() {
   const login = useLogin()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [touched, setTouched] = useState(false)
 
   // Signed in: on to the portal. The page stays as it is until the portal is there (its code may
   // still be loading), instead of going blank for that moment.
@@ -47,8 +49,11 @@ export function LoginScreen() {
       <PublicCard title={heading} intro={intro}>
         <form
           className="space-y-4"
+          noValidate
           onSubmit={(e) => {
             e.preventDefault()
+            setTouched(true)
+            if (!email.trim() || emailProblem(email) || !password) return
             login.mutate(
               { email: email.trim(), password },
               {
@@ -62,8 +67,25 @@ export function LoginScreen() {
             )
           }}
         >
-          <TextField label={t('fields.email')} type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
-          <TextField label={t('fields.password')} type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          <TextField
+            label={t('fields.email')}
+            type="email"
+            autoComplete="username"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            error={touched ? (email.trim() ? (emailProblem(email) ? t(emailProblem(email)!) : null) : t('validate.required')) : null}
+            required
+            autoFocus
+          />
+          <TextField
+            label={t('fields.password')}
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            error={touched && !password ? t('validate.required') : null}
+            required
+          />
           <ErrorNote error={login.error} />
           <Button type="submit" variant="primary" className="w-full" loading={login.isPending || leaving}>
             {t('login.submit')}

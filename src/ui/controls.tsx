@@ -1,7 +1,7 @@
 // Small, accessible building blocks. Labels above inputs, errors inline, >=40px hit targets.
 import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 import { useTranslation } from 'react-i18next'
-import { IconCheck, IconCopy } from './icons'
+import { IconCheck, IconCopy, IconEye, IconEyeOff } from './icons'
 import { useState } from 'react'
 
 export const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(' ')
@@ -100,10 +100,30 @@ export function Field({ label, hint, error, children, className }: { label: Reac
   )
 }
 
-export function TextField({ label, hint, error, className, ...input }: InputHTMLAttributes<HTMLInputElement> & { label: ReactNode; hint?: ReactNode; error?: string | null }) {
+export function TextField({ label, hint, error, className, type, ...input }: InputHTMLAttributes<HTMLInputElement> & { label: ReactNode; hint?: ReactNode; error?: string | null }) {
+  const { t } = useTranslation()
+  const [shown, setShown] = useState(false)
+  const toggleable = type === 'password' && !input.readOnly && !input.disabled
   return (
     <Field label={label} hint={hint} error={error} className={className}>
-      {(p) => <input className="input" {...p} {...input} />}
+      {(p) =>
+        toggleable ? (
+          <div className="relative">
+            <input className="input pr-10" type={shown ? 'text' : 'password'} {...p} {...input} />
+            <button
+              type="button"
+              onClick={() => setShown((v) => !v)}
+              aria-label={shown ? t('fields.hidePassword') : t('fields.showPassword')}
+              aria-pressed={shown}
+              className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-control text-stone-500 transition-colors hover:text-stone-800 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+            >
+              {shown ? <IconEyeOff size={18} /> : <IconEye size={18} />}
+            </button>
+          </div>
+        ) : (
+          <input className="input" type={type} {...p} {...input} />
+        )
+      }
     </Field>
   )
 }
