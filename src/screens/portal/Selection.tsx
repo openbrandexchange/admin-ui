@@ -1,10 +1,10 @@
 import { useState } from 'react'
 import { useQueries } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { localized } from '../../lib/localized'
-import { portalProductQuery, useClearSelection, useSelection, useSetSelection, useViewer } from '../../queries/portal'
-import { Button, Loading, cx } from '../../ui/controls'
+import { portalProductQuery, useClearSelection, useDownloadJobs, useSelection, useSetSelection, useViewer } from '../../queries/portal'
+import { Button, Loading, Segmented, cx } from '../../ui/controls'
 import { ConfirmButton, EmptyState, ErrorNote, Notice } from '../../ui/feedback'
 import { IconDownload, IconImage, IconTrash } from '../../ui/icons'
 import { BackgroundZipDialog, CsvButton, DownloadButton, VariantHelp, VariantPicker, useVariant } from './DownloadTools'
@@ -15,7 +15,9 @@ const SHOW_STEP = 48
 
 export function SelectionScreen() {
   const { t, i18n } = useTranslation()
+  const navigate = useNavigate()
   const selection = useSelection()
+  const jobs = useDownloadJobs()
   const viewer = useViewer()
   const setSelection = useSetSelection()
   const clear = useClearSelection()
@@ -23,6 +25,7 @@ export function SelectionScreen() {
   const [shown, setShown] = useState(SHOW_STEP)
   const [jobOpen, setJobOpen] = useState(false)
   const ids = selection.data?.product_ids ?? []
+  const jobCount = jobs.data?.items.length ?? 0
   const products = useQueries({ queries: ids.slice(0, shown).map((id) => portalProductQuery(id)) })
 
   if (selection.isPending) return <Loading />
@@ -39,21 +42,34 @@ export function SelectionScreen() {
           <h1 className={PAGE_TITLE}>{t('portal.selection.title')}</h1>
           <p className="text-sm text-stone-600 tabular-nums">{t('portal.selection.summary', { count: ids.length, images })}</p>
         </div>
-        {ids.length > 0 && (
-          <ConfirmButton
-            label={
-              <>
-                <IconTrash size={16} />
-                {t('portal.selection.clear')}
-              </>
-            }
-            title={t('portal.selection.clearTitle')}
-            body={t('portal.selection.clearBody')}
-            confirmLabel={t('portal.selection.clear')}
-            onConfirm={() => clear.mutateAsync()}
-            size="sm"
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Segmented
+            label={t('portal.nav.selection')}
+            value="selection"
+            onChange={(v) => {
+              if (v === 'downloads') void navigate({ to: '/downloads' })
+            }}
+            options={[
+              { value: 'selection', label: t('portal.nav.selection') },
+              { value: 'downloads', label: jobCount > 0 ? `${t('portal.nav.downloads')} (${jobCount})` : t('portal.nav.downloads') },
+            ]}
           />
-        )}
+          {ids.length > 0 && (
+            <ConfirmButton
+              label={
+                <>
+                  <IconTrash size={16} />
+                  {t('portal.selection.clear')}
+                </>
+              }
+              title={t('portal.selection.clearTitle')}
+              body={t('portal.selection.clearBody')}
+              confirmLabel={t('portal.selection.clear')}
+              onConfirm={() => clear.mutateAsync()}
+              size="sm"
+            />
+          )}
+        </div>
       </div>
 
       <ErrorNote error={setSelection.error} />

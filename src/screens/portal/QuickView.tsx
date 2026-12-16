@@ -16,25 +16,26 @@ import { SizesTable } from '../shared/ArticleData'
 import { byColour } from './Gallery'
 
 /** The essentials of an article without leaving the grid: images, key data, sizes and EANs. */
-export function QuickView({ summary, onClose, selected, onToggle }: { summary: PortalProductSummary | null; onClose: () => void; selected: boolean; onToggle: () => void }) {
+export function QuickView({ summary, initialColor, onClose, selected, onToggle }: { summary: PortalProductSummary | null; initialColor?: string | null; onClose: () => void; selected: boolean; onToggle: () => void }) {
   const { i18n } = useTranslation()
   const name = summary ? localized(summary.name, i18n.language) : ''
   return (
     <Dialog open={!!summary} onClose={onClose} title={name} size="xl" hideTitle>
-      {summary && <QuickViewBody key={summary.id} summary={summary} name={name} selected={selected} onToggle={onToggle} onClose={onClose} />}
+      {summary && <QuickViewBody key={`${summary.id}:${initialColor ?? ''}`} summary={summary} initialColor={initialColor} name={name} selected={selected} onToggle={onToggle} onClose={onClose} />}
     </Dialog>
   )
 }
 
-function QuickViewBody({ summary, name, selected, onToggle, onClose }: { summary: PortalProductSummary; name: string; selected: boolean; onToggle: () => void; onClose: () => void }) {
+function QuickViewBody({ summary, initialColor, name, selected, onToggle, onClose }: { summary: PortalProductSummary; initialColor?: string | null; name: string; selected: boolean; onToggle: () => void; onClose: () => void }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
   const product = useQuery(portalProductQuery(summary.id))
   const groups = product.data ? byColour(product.data.assets) : new Map<string, Asset[]>()
   // Until the article's detail is here the grid's own summary already names the colours (those
   // with an image), so the colour buttons stand from the first frame and nothing jumps.
-  const codes = product.data ? [...groups.keys()] : summary.colors.filter((c) => c.thumb_url).map((c) => c.code)
-  const [colour, setColour] = useState<string | null>(null)
+  const variantCodes = product.data ? [...new Set(product.data.variants.map((v) => v.color.code).filter(Boolean))] : []
+  const codes = product.data ? [...new Set([...groups.keys(), ...variantCodes])] : summary.colors.map((c) => c.code)
+  const [colour, setColour] = useState<string | null>(initialColor ?? null)
   const current = colour ?? codes[0] ?? ''
   const images = groups.get(current) ?? []
   const [active, setActive] = useState(0)
@@ -154,7 +155,7 @@ function QuickViewBody({ summary, name, selected, onToggle, onClose }: { summary
             {selected ? <IconCheck size={16} /> : <IconPlus size={16} />}
             {selected ? t('portal.product.inSelection') : t('portal.product.addToSelection')}
           </Button>
-          <Link to="/products/$id" params={{ id: summary.id }} className={buttonClass('secondary')} onClick={onClose}>
+          <Link to="/products/$id" params={{ id: summary.id }} search={current ? { color: current } : undefined} className={buttonClass('secondary')} onClick={onClose}>
             {t('portal.tile.openArticle')}
           </Link>
         </div>

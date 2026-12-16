@@ -1,9 +1,10 @@
+import { useNavigate } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import type { DownloadJob } from '../../api/types'
 import { formatBytes, formatDate, formatRelative } from '../../lib/format'
-import { useDownloadJobs } from '../../queries/portal'
+import { useDownloadJobs, useSelection } from '../../queries/portal'
 import { apiUrl } from '../../api/client'
-import { Badge, Loading, buttonClass, cx } from '../../ui/controls'
+import { Badge, Loading, Segmented, buttonClass, cx } from '../../ui/controls'
 import { EmptyState, ErrorNote } from '../../ui/feedback'
 import { IconDownload } from '../../ui/icons'
 import { PAGE_TITLE, READING_COLUMN } from '../../shell/layout'
@@ -19,13 +20,29 @@ const TONE: Record<DownloadJob['status'], 'neutral' | 'blue' | 'green' | 'red'> 
 /** Background zips (big selections, EAN lists, "download everything"). Polls while one is running. */
 export function DownloadsScreen() {
   const { t, i18n } = useTranslation()
+  const navigate = useNavigate()
   const jobs = useDownloadJobs()
+  const selection = useSelection()
+  const selCount = selection.data?.product_ids.length ?? 0
   const lang = i18n.language
   return (
     <div className={cx(READING_COLUMN, 'space-y-6')}>
-      <div>
-        <h1 className={PAGE_TITLE}>{t('portal.jobs.title')}</h1>
-        <p className="mt-1 max-w-prose text-sm text-stone-600">{t('portal.jobs.intro')}</p>
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className={PAGE_TITLE}>{t('portal.jobs.title')}</h1>
+          <p className="mt-1 max-w-prose text-sm text-stone-600">{t('portal.jobs.intro')}</p>
+        </div>
+        <Segmented
+          label={t('portal.nav.selection')}
+          value="downloads"
+          onChange={(v) => {
+            if (v === 'selection') void navigate({ to: '/selection' })
+          }}
+          options={[
+            { value: 'selection', label: selCount > 0 ? `${t('portal.nav.selection')} (${selCount})` : t('portal.nav.selection') },
+            { value: 'downloads', label: t('portal.nav.downloads') },
+          ]}
+        />
       </div>
       {jobs.isPending ? (
         <Loading />

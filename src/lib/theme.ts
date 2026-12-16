@@ -74,9 +74,9 @@ const RAMP: [string, number][] = [
 
 const RADIUS = {
   none: { control: '0px', sm: '0px', md: '0px', lg: '0px', xl: '0px', '2xl': '0px', card: '0px', image: '0px' },
-  small: { control: '0.25rem', sm: '0.125rem', md: '0.1875rem', lg: '0.25rem', xl: '0.375rem', '2xl': '0.5rem', card: '0.375rem', image: '0.25rem' },
-  medium: { control: '0.5rem', sm: '0.25rem', md: '0.375rem', lg: '0.5rem', xl: '0.75rem', '2xl': '1rem', card: '0.75rem', image: '0.5rem' },
-  large: { control: '0.75rem', sm: '0.375rem', md: '0.5rem', lg: '0.75rem', xl: '1.125rem', '2xl': '1.5rem', card: '1.25rem', image: '1rem' },
+  small: { control: '0.5rem', sm: '0.25rem', md: '0.375rem', lg: '0.5rem', xl: '0.625rem', '2xl': '0.75rem', card: '0.75rem', image: '0.625rem' },
+  medium: { control: '0.625rem', sm: '0.375rem', md: '0.5rem', lg: '0.625rem', xl: '0.875rem', '2xl': '1.125rem', card: '0.875rem', image: '0.75rem' },
+  large: { control: '0.875rem', sm: '0.5rem', md: '0.625rem', lg: '0.875rem', xl: '1.125rem', '2xl': '1.5rem', card: '1.25rem', image: '1rem' },
 } as const
 
 const SYSTEM_SANS = "ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans', 'Helvetica Neue', Arial, sans-serif"

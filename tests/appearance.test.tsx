@@ -57,7 +57,7 @@ describe('theme engine', () => {
     expect(v.vars['--font-display']).toMatch(/^'OBX Fraunces', ui-serif/)
     expect(v.vars['--font-sans']).toMatch(/^'OBX Inter'/)
     expect(v.density).toBe('editorial')
-    expect(resolveTheme({ radius: 'huge' as never, future_member: 1 }).vars['--radius-card']).toBe('0.75rem')
+    expect(resolveTheme({ radius: 'huge' as never, future_member: 1 }).vars['--radius-card']).toBe('0.875rem')
   })
 
   it('warns about colours that fail WCAG AA', () => {
@@ -158,7 +158,7 @@ describe('the themed showroom', () => {
     const r = await loginAs('retailer')
     await screen.findByRole('heading', { name: 'Autumn/Winter 2026' })
     await r.router.navigate({ to: '/catalog', search: { q: 'MN-1001' } })
-    await r.user.click(await screen.findByRole('button', { name: /quick view.*fine merino crew-neck sweater/i }))
+    await r.user.click((await screen.findAllByRole('button', { name: /quick view.*fine merino crew-neck sweater/i }))[0])
     const dialog = await screen.findByRole('dialog', { name: 'Fine Merino Crew-Neck Sweater' })
     expect(await within(dialog).findByText('2000100101018')).toBeInTheDocument()
     await r.user.click(within(dialog).getByRole('button', { name: 'Add to selection' }))

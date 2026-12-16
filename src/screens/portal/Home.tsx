@@ -12,7 +12,7 @@ import { PORTAL_CONTAINER } from '../../shell/layout'
 import { buttonClass, cx } from '../../ui/controls'
 import { FadeImg } from '../../ui/media'
 import { CatalogScreen, useSelectionToggle } from './Catalog'
-import { ProductTile, TileSkeleton } from './ProductTile'
+import { ProductTile, TileSkeleton, expandColorTiles } from './ProductTile'
 import { QuickView } from './QuickView'
 
 /** "/": the brand's start page when it has blocks and no catalogue filter is asked for, else the catalogue. */
@@ -256,8 +256,11 @@ const ROW_ITEM = 'w-[68%] shrink-0 snap-start @[30rem]:w-[44%] @3xl:w-auto'
 function Products({ block, text, first }: { block: ProductsBlock; text: T; first: boolean }) {
   const { t } = useTranslation()
   const { items, pending } = useBlockProducts(block)
+  const blockFilter = queryFilter(block.query)
+  const activeColors = Array.isArray(blockFilter.color) ? blockFilter.color : blockFilter.color ? [blockFilter.color] : undefined
+  const colorTiles = expandColorTiles(items, activeColors)
   const { selected, toggle } = useSelectionToggle()
-  const [quick, setQuick] = useState<PortalProductSummary | null>(null)
+  const [quick, setQuick] = useState<{ product: PortalProductSummary; color?: string } | null>(null)
   const viewAll = !block.style_numbers?.length ? `/catalog${block.query ? `?${block.query}` : ''}` : null
   if (!pending && !items.length) return null
   return (
@@ -281,13 +284,26 @@ function Products({ block, text, first }: { block: ProductsBlock; text: T; first
                 <TileSkeleton density="comfortable" />
               </li>
             ))
-          : items.map((p) => (
-              <li key={p.id} className={ROW_ITEM}>
-                <ProductTile product={p} density="comfortable" selected={selected.has(p.id)} onToggle={() => toggle(p.id)} onQuickView={() => setQuick(p)} />
+          : colorTiles.map(({ key, product, color }) => (
+              <li key={key} className={ROW_ITEM}>
+                <ProductTile
+                  product={product}
+                  color={color}
+                  density="comfortable"
+                  selected={selected.has(product.id)}
+                  onToggle={() => toggle(product.id)}
+                  onQuickView={() => setQuick({ product, color: color?.code })}
+                />
               </li>
             ))}
       </ul>
-      <QuickView summary={quick} onClose={() => setQuick(null)} selected={!!quick && selected.has(quick.id)} onToggle={() => quick && toggle(quick.id)} />
+      <QuickView
+        summary={quick?.product ?? null}
+        initialColor={quick?.color ?? null}
+        onClose={() => setQuick(null)}
+        selected={!!quick && selected.has(quick.product.id)}
+        onToggle={() => quick && toggle(quick.product.id)}
+      />
     </section>
   )
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -13,18 +13,71 @@ import { IconCheck, IconEye, IconImage } from '../../ui/icons'
 import { FadeImg, Skeleton, Swatch } from '../../ui/media'
 import { productImageClass } from './ProductImage'
 
+export type ProductColorSummary = PortalProductSummary['colors'][number]
+
+export interface ColorTileEntry {
+  key: string
+  product: PortalProductSummary
+  color?: ProductColorSummary
+}
+
+function colorMatchesFilter(c: ProductColorSummary, active: Set<string>): boolean {
+  if (active.has(c.code.trim().toLowerCase())) return true
+  if (c.name && typeof c.name === 'object') {
+    for (const v of Object.values(c.name)) {
+      if (typeof v === 'string' && active.has(v.trim().toLowerCase())) return true
+    }
+  }
+  return false
+}
+
+/**
+ * Expands multi-colour articles into consecutive per-colour tiles so every colour is visible
+ * side-by-side while colours of the same style stay grouped together. When the retailer filters
+ * by specific colours, only matching colours of each product are expanded (all colours remain
+ * accessible on the product detail page).
+ */
+export function expandColorTiles(items: readonly PortalProductSummary[], activeColors?: readonly string[]): ColorTileEntry[] {
+  const wanted = activeColors?.length ? new Set(activeColors.map((c) => c.trim().toLowerCase()).filter(Boolean)) : null
+  const out: ColorTileEntry[] = []
+  for (const product of items) {
+    if (product.colors.length > 1) {
+      const matched = wanted ? product.colors.filter((c) => colorMatchesFilter(c, wanted)) : product.colors
+      const list = matched.length > 0 ? matched : product.colors
+      for (const color of list) out.push({ key: `${product.id}::${color.code}`, product, color })
+    } else {
+      out.push({ key: product.id, product, color: product.colors[0] })
+    }
+  }
+  return out
+}
+
 /**
  * Grid columns per density, by the width of the portal (container queries, so the Appearance
  * preview's phone frame lays out as a phone). Scales smoothly across full-width desktop and
  * ultrawide screens so tiles keep comfortable fashion-editorial proportions at every width.
  */
 export const GRID: Record<Density, string> = {
-  compact: 'grid-cols-3 gap-x-3 gap-y-6 @3xl:grid-cols-4 @6xl:grid-cols-5 @[96rem]:grid-cols-6 @[120rem]:grid-cols-7 @[144rem]:grid-cols-8',
+  compact: 'grid-cols-2 gap-x-3.5 gap-y-7 @[30rem]:grid-cols-3 @3xl:grid-cols-4 @6xl:grid-cols-5 @[96rem]:grid-cols-6 @[120rem]:grid-cols-7 @[144rem]:grid-cols-8',
   comfortable: 'grid-cols-2 gap-x-4 gap-y-8 @3xl:grid-cols-3 @6xl:grid-cols-4 @[96rem]:grid-cols-5 @[124rem]:grid-cols-6',
   editorial: 'grid-cols-1 gap-x-6 gap-y-10 @[30rem]:grid-cols-2 @6xl:grid-cols-3 @[104rem]:grid-cols-4',
 }
 
-const titleLine = (density: Density) => (density === 'compact' ? 'h-4' : density === 'editorial' ? 'h-7' : 'h-5')
+const titleLine = (density: Density) => (density === 'compact' ? 'h-5' : density === 'editorial' ? 'h-7' : 'h-5')
+
+const MAX_PRELOADED_IMAGES = 64
+const preloadedImages = new Set<string>()
+function preloadImage(url: string | null | undefined) {
+  if (!url || typeof Image === 'undefined' || preloadedImages.has(url)) return
+  if (preloadedImages.size >= MAX_PRELOADED_IMAGES) {
+    const oldest = preloadedImages.values().next().value
+    if (oldest) preloadedImages.delete(oldest)
+  }
+  preloadedImages.add(url)
+  const img = new Image()
+  img.decoding = 'async'
+  img.src = url
+}
 
 /** The place of a tile that is still loading: the same frame and text lines, so the grid never jumps. */
 export function TileSkeleton({ density }: { density: Density }) {
@@ -33,31 +86,33 @@ export function TileSkeleton({ density }: { density: Density }) {
   return (
     <div aria-hidden="true" className={cx('flex h-full flex-col', boxed && 'card overflow-hidden')}>
       <div className={cx('aspect-[3/4] animate-pulse', boxed ? 'bg-[var(--img-bg)]' : 'img-frame')} />
-      <div className={cx('flex flex-col', boxed ? 'p-3' : 'pt-3', compact ? 'gap-0.5' : 'gap-1')}>
+      <div className={cx('flex flex-col', boxed ? 'p-3.5' : 'pt-3', compact ? 'gap-1' : 'gap-1.5')}>
         <span className={cx('flex items-center', titleLine(density))}>
-          <Skeleton className="h-3 w-3/4" />
+          <Skeleton className="h-3.5 w-3/4" />
         </span>
         <span className="flex h-4 items-center">
-          <Skeleton className="h-2.5 w-1/3" />
+          <Skeleton className="h-3 w-1/2" />
         </span>
-        <span className={cx('block h-6', compact ? 'mt-1' : 'mt-2')} />
       </div>
     </div>
   )
 }
 
 /**
- * An article in the grid: the image first. Hover (or focus) shows the next image of the same
- * colour; the colour swatches switch the image; "Quick view" opens the essentials in a dialog.
+ * One colour tile in the grid: the image first, hover (or focus) warms the detail query and
+ * swaps to the second image of the same colour, clicking opens the article directly on this
+ * colour so sibling colours remain grouped on the detail page.
  */
 export function ProductTile({
   product,
+  color,
   selected,
   onToggle,
   density,
   onQuickView,
 }: {
   product: PortalProductSummary
+  color?: ProductColorSummary
   selected: boolean
   onToggle?: () => void
   density: Density
@@ -67,35 +122,73 @@ export function ProductTile({
   const qc = useQueryClient()
   const theme = useTheme()
   const name = localized(product.name, i18n.language)
-  const [colour, setColour] = useState<string | null>(null)
   // The second image only shows once it has loaded: until then the first one stays in view.
   const [secondLoaded, setSecondLoaded] = useState<string | null>(null)
+  const warmTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   // The article's images arrive with its detail, fetched when the pointer or focus first comes near.
   const detail = useQuery({ ...portalProductQuery(product.id), enabled: false })
-  const warm = () => void qc.prefetchQuery({ ...portalProductQuery(product.id), staleTime: 60_000 })
-  const activeColour = colour ?? product.colors[0]?.code ?? null
-  const swatch = product.colors.find((c) => c.code === colour)
-  const first = (colour && swatch?.thumb_url) || product.thumb_url
-  const sameColour = detail.data?.assets.filter((a) => (a.color_code ?? '') === (activeColour ?? '')).sort((a, b) => a.position - b.position) ?? []
+  const activeColor = color ?? product.colors[0]
+  const activeColourCode = activeColor?.code ?? null
+  const colorLabel = activeColor ? localized(activeColor.name, i18n.language) || activeColor.code : null
+  const hex = activeColor ? swatchHex(activeColor.hex) : null
+
+  const cancelWarm = () => {
+    if (warmTimer.current !== null) {
+      clearTimeout(warmTimer.current)
+      warmTimer.current = null
+    }
+  }
+  useEffect(() => cancelWarm, [])
+
+  const runWarm = () => {
+    void qc.prefetchQuery(portalProductQuery(product.id)).then(() => {
+      const data = qc.getQueryData(portalProductQuery(product.id).queryKey)
+      const match = data?.assets
+        .filter((a) => !activeColourCode || (a.color_code ?? '') === activeColourCode)
+        .sort((a, b) => a.position - b.position)[0]
+      preloadImage(match?.renditions.web?.url)
+    })
+  }
+  const scheduleWarm = () => {
+    cancelWarm()
+    warmTimer.current = setTimeout(runWarm, 90)
+  }
+
+  // For multi-colour products, never borrow another colour's thumbnail when this colour has none.
+  const first = product.colors.length > 1 && color ? (color.thumb_url ?? null) : (activeColor?.thumb_url || product.thumb_url)
+  const sameColour = detail.data?.assets.filter((a) => (a.color_code ?? '') === (activeColourCode ?? '')).sort((a, b) => a.position - b.position) ?? []
   const firstAsset = sameColour.find((a) => a.renditions.thumb.url === first)
   const second = sameColour[1]
   const compact = density === 'compact'
   const boxed = theme.cardStyle !== 'plain'
-  const shown = product.colors.slice(0, compact ? 4 : 6)
   const placeholder = (
     <div className="grid size-full place-items-center text-stone-400">
       <IconImage size={28} />
     </div>
   )
+  const productSearch = activeColourCode ? { color: activeColourCode } : undefined
+  const ariaName = colorLabel ? `${name} · ${colorLabel} · ${product.style_number}` : `${name} · ${product.style_number}`
 
   return (
-    <article className={cx('group relative flex h-full flex-col', boxed && 'card overflow-hidden', selected && 'ring-2 ring-accent ring-offset-2 ring-offset-stone-50')} onPointerEnter={warm} onFocus={warm}>
+    <article
+      className={cx(
+        'group relative flex h-full flex-col rounded-[var(--radius-card)] transition-[box-shadow] duration-150',
+        boxed ? 'card overflow-hidden' : '-m-1 p-1',
+        // Tight rounded ring without offset overflow so adjacent selected tiles never collide across 14px gaps.
+        selected && (boxed ? 'ring-2 ring-accent ring-offset-1 ring-offset-stone-50' : 'ring-2 ring-accent'),
+      )}
+      onPointerEnter={(e) => {
+        if (e.pointerType !== 'touch') scheduleWarm()
+      }}
+      onPointerLeave={cancelWarm}
+      onFocus={runWarm}
+    >
       <div className={cx('relative aspect-[3/4] overflow-hidden', boxed ? 'bg-[var(--img-bg)]' : 'img-frame')}>
-        <Link to="/products/$id" params={{ id: product.id }} className="block size-full" aria-label={`${name} · ${product.style_number}`}>
+        <Link to="/products/$id" params={{ id: product.id }} search={productSearch} className="block size-full" aria-label={ariaName}>
           {first ? (
             <>
               <FadeImg src={first} alt="" loading="lazy" decoding="async" fallback={placeholder} className={cx(productImageClass(firstAsset, 'tile'), 'group-hover:scale-[1.03] motion-reduce:group-hover:scale-100')} />
-              {second && !colour && (
+              {second && (
                 <img
                   src={second.renditions.thumb.url}
                   alt=""
@@ -117,7 +210,7 @@ export function ProductTile({
               selected ? 'border-accent bg-accent text-accent-contrast' : 'border-stone-300 bg-white/90 text-transparent hover:text-stone-500 @5xl:opacity-0 @5xl:group-hover:opacity-100 @5xl:has-[:focus-visible]:opacity-100 [@media(hover:none)]:opacity-100',
             )}
           >
-            <input type="checkbox" className="sr-only" checked={selected} onChange={onToggle} aria-label={t('portal.tile.select', { name: `${product.style_number} ${name}` })} />
+            <input type="checkbox" className="sr-only" checked={selected} onChange={onToggle} aria-label={t('portal.tile.select', { name: colorLabel ? `${product.style_number} ${name} ${colorLabel}` : `${product.style_number} ${name}` })} />
             <IconCheck size={18} />
           </label>
         )}
@@ -133,51 +226,31 @@ export function ProductTile({
           </button>
         )}
       </div>
-      <div className={cx('flex flex-1 flex-col', boxed ? 'p-3' : 'pt-3', compact ? 'gap-0.5' : 'gap-1')}>
-        <h3 className={cx('line-clamp-2 text-stone-900', compact ? 'text-xs/4 font-medium' : density === 'editorial' ? 'display text-xl/7' : 'text-sm/5 font-medium')}>
-          <Link to="/products/$id" params={{ id: product.id }} tabIndex={-1} className="hover:underline hover:underline-offset-4">
+      <div className={cx('flex flex-1 flex-col', boxed ? 'p-3.5' : 'pt-3', compact ? 'gap-1' : 'gap-1.5')}>
+        <h3 className={cx('line-clamp-2 text-stone-900', compact ? 'text-sm/5 font-medium' : density === 'editorial' ? 'display text-xl/7' : 'text-[15px]/5 font-medium')}>
+          <Link to="/products/$id" params={{ id: product.id }} search={productSearch} tabIndex={-1} className="hover:underline hover:underline-offset-4">
             {name}
           </Link>
         </h3>
-        <p className={cx('text-stone-500 tabular-nums', compact ? 'text-[11px]/4' : 'text-xs/4')}>
-          {product.style_number}
-          {!compact && product.season && <span> · {product.season}</span>}
-        </p>
-        {shown.length > 1 && (
-          <div role="group" className={cx('flex flex-wrap items-center', compact ? 'mt-1 gap-0.5' : 'mt-2 gap-1')} aria-label={t('portal.tile.colours', { count: product.colors.length })}>
-            {shown.map((c) => {
-              const label = localized(c.name, i18n.language) || c.code
-              const hex = swatchHex(c.hex)
-              const active = activeColour === c.code
-              // The chosen colour: a fine ring just outside the swatch.
-              const ring = cx('outline-offset-2 outline-stone-900 transition-[outline-color] duration-150', active ? 'outline-[1.5px]' : 'outline-0')
-              return (
-                <button
-                  key={c.code}
-                  type="button"
-                  aria-label={t('portal.tile.showColour', { colour: label })}
-                  aria-pressed={active}
-                  title={label}
-                  onMouseEnter={() => setColour(c.code)}
-                  onFocus={() => setColour(c.code)}
-                  onClick={() => setColour(c.code)}
-                  className="grid size-6 place-items-center rounded-full"
-                >
-                  {hex ? (
-                    // The brand's own colour, when the node sends it.
-                    <Swatch hex={hex} size={compact ? 'xs' : 'md'} className={ring} />
-                  ) : (
-                    // Else a close-up of the colour's image.
-                    <span className={cx('block overflow-hidden rounded-full border border-stone-300 bg-stone-100', compact ? 'size-3.5' : 'size-4.5', ring)}>
-                      {c.thumb_url && <FadeImg src={c.thumb_url} alt="" loading="lazy" className="size-full scale-[2.6] object-cover" />}
-                    </span>
-                  )}
-                </button>
-              )
-            })}
-            {product.colors.length > shown.length && <span className="ml-0.5 text-[11px] text-stone-500 tabular-nums">+{product.colors.length - shown.length}</span>}
-          </div>
-        )}
+        <div className={cx('flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-stone-500 tabular-nums', compact ? 'text-xs/4' : density === 'editorial' ? 'text-sm/5' : 'text-[13px]/4')}>
+          <span>{product.style_number}</span>
+          {colorLabel && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span className="inline-flex min-w-0 items-center gap-1.5 text-stone-600">
+                {hex ? (
+                  <Swatch hex={hex} size="xs" />
+                ) : activeColor?.thumb_url ? (
+                  <span className="inline-block size-3 shrink-0 overflow-hidden rounded-full border border-stone-300 bg-stone-100">
+                    <FadeImg src={activeColor.thumb_url} alt="" loading="lazy" className="size-full scale-[2.6] object-cover" />
+                  </span>
+                ) : null}
+                <span className="truncate">{colorLabel}</span>
+              </span>
+            </>
+          )}
+          {!compact && product.season && <span className="text-stone-500">· {product.season}</span>}
+        </div>
       </div>
     </article>
   )

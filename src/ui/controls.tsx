@@ -40,7 +40,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={cx(buttonClass(variant, size), loading && 'cursor-wait opacity-50', className)}
+      className={cx(buttonClass(variant, size), 'relative', loading && 'cursor-wait opacity-70', className)}
       aria-disabled={loading || undefined}
       aria-busy={loading || undefined}
       onClick={(e) => {
@@ -49,8 +49,12 @@ export function Button({
       }}
       {...rest}
     >
-      {loading && <Spinner size={14} />}
-      {children}
+      <span className={cx('inline-flex items-center justify-center gap-2', loading && 'opacity-0')}>{children}</span>
+      {loading && (
+        <span aria-hidden="true" className="absolute inset-0 grid place-items-center">
+          <Spinner size={14} />
+        </span>
+      )}
     </button>
   )
 }
@@ -199,7 +203,7 @@ export function Segmented<T extends string>({ value, onChange, options, label }:
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
           className={cx(
-            'inline-flex h-full items-center rounded-[calc(var(--radius-control)-4px)] px-2.5 text-xs font-medium transition-[color,background-color,scale] duration-150 active:scale-[0.96] @[30rem]:px-3 @[30rem]:text-sm',
+            'inline-flex h-full items-center rounded-[max(0px,calc(var(--radius-control)-4px))] px-2.5 text-xs font-medium transition-[color,background-color,scale] duration-150 active:scale-[0.96] @[30rem]:px-3 @[30rem]:text-sm',
             value === o.value ? 'bg-accent text-accent-contrast' : 'text-stone-700 hover:bg-stone-100',
           )}
         >

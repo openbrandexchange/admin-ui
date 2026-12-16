@@ -2,29 +2,25 @@ import { Suspense, lazy, useEffect, useState } from 'react'
 import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
-import type { PortalFilter, PortalProductSummary } from '../../api/types'
+import type { PortalProductSummary } from '../../api/types'
 import { usePreview, useTheme } from '../../lib/branding'
 import { formatNumber } from '../../lib/format'
-import { usePref, sinceDays } from '../../lib/prefs'
+import { usePref } from '../../lib/prefs'
 import type { Density } from '../../lib/theme'
-import { cleanFilter, facetsQuery, fetchAllProductIds, portalProductsQuery, useSelection, useSetSelection, useViewer } from '../../queries/portal'
+import { cleanFilter, facetsQuery, fetchAllProductIds, portalProductsQuery, toPortalFilter, useSelection, useSetSelection, useViewer } from '../../queries/portal'
 import { catalogSearch, type CatalogSearch } from '../../router'
-import { BELOW_HEADER } from '../../shell/layout'
 import { Button, Segmented, cx } from '../../ui/controls'
 import { Dialog, EmptyState, ErrorNote, LoadMore, Notice } from '../../ui/feedback'
 import { IconDownload, IconSearch, IconX } from '../../ui/icons'
 import { BackgroundZipDialog, CsvButton } from './DownloadTools'
 import { CollectionRail } from './CollectionRail'
-import { ActiveFilters, FilterPanel, activeFilterCount } from './Filters'
-import { GRID, ProductTile, TileSkeleton } from './ProductTile'
+import { ActiveFilters, FilterPanel, HorizontalFilterBar, activeFilterCount } from './Filters'
+import { GRID, ProductTile, TileSkeleton, expandColorTiles } from './ProductTile'
 import { QuickView } from './QuickView'
 
 const CollectionMediaSection = lazy(() => import('./CollectionMedia').then((m) => ({ default: m.CollectionMediaSection })))
 
-export function toFilter(s: CatalogSearch): PortalFilter {
-  const { new: days, ...rest } = s
-  return { ...rest, updated_since: days ? sinceDays(Number(days)) : undefined }
-}
+export const toFilter = toPortalFilter
 
 const MAX_SELECTION = 1000
 const DENSITIES = ['compact', 'comfortable', 'editorial'] as const
@@ -64,7 +60,7 @@ export function CatalogScreen() {
   const density = preview ? theme.density : pref
   const [showFilters, setShowFilters] = useState(false)
   const [zipOpen, setZipOpen] = useState(false)
-  const [quick, setQuick] = useState<PortalProductSummary | null>(null)
+  const [quick, setQuick] = useState<{ product: PortalProductSummary; color?: string } | null>(null)
 
   // Filters and the search live in the URL. Changing them keeps the reader where they are:
   // the list updates in place, the page never jumps back to the top.
@@ -89,13 +85,15 @@ export function CatalogScreen() {
     if (next === pushed) return
     const id = setTimeout(() => {
       setPushed(next)
-      void navigate({ to: '.', search: (s: CatalogSearch) => ({ ...s, q: next || undefined }), replace: true, resetScroll: false })
+      void navigate({ to: '.', search: (s) => ({ ...catalogSearch(s as Record<string, unknown>), q: next || undefined }), replace: true, resetScroll: false })
     }, 300)
     return () => clearTimeout(id)
   }, [q, pushed, navigate])
 
   const items = products.data?.pages.flatMap((p) => p.items) ?? []
+  const colorTiles = expandColorTiles(items, search.color)
   const total = products.data?.pages[0]?.total ?? 0
+  const collections = allFacets.data?.collections ?? facets.data?.collections
 
   const selectAll = useMutation({
     mutationFn: async () => {
@@ -107,16 +105,17 @@ export function CatalogScreen() {
   })
 
   const nFilters = activeFilterCount(search)
-  const clear = () => update({ q: search.q })
-
-  const panel = <FilterPanel facets={facets.data} search={search} onChange={update} />
+  const clear = () => {
+    update({ q: search.q })
+    requestAnimationFrame(() => document.getElementById('results-heading')?.focus({ preventScroll: true }))
+  }
 
   return (
     <div className="space-y-4">
       <h1 className="sr-only">{t('portal.catalog.title')}</h1>
 
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
-        <CollectionRail collections={allFacets.data?.collections ?? facets.data?.collections} loading={allFacets.isPending && facets.isPending} search={search} onChange={update} />
+        <CollectionRail collections={collections} loading={allFacets.isPending && facets.isPending} search={search} onChange={update} />
         <div className="flex flex-wrap items-center gap-2 tabular-nums @5xl:ml-auto">
           <Button size="sm" className="h-9 px-3" onClick={() => selectAll.mutate()} loading={selectAll.isPending} disabled={!total}>
             {t('portal.catalog.selectAll', { count: Math.min(total, max) })}
@@ -166,60 +165,70 @@ export function CatalogScreen() {
         />
       </div>
 
-      <div className="grid gap-8 pt-1 @5xl:grid-cols-[14.5rem_minmax(0,1fr)] @7xl:gap-10">
-        {/* Wide screens: the filters stay in view while the grid scrolls. */}
-        <aside id="filters" tabIndex={-1} className={cx('hidden outline-none @5xl:sticky @5xl:block @5xl:max-h-[calc(100dvh-6.75rem)] @5xl:self-start @5xl:overflow-y-auto @5xl:pr-2', BELOW_HEADER)} aria-label={t('portal.filters.title')}>
-          {panel}
-        </aside>
+      {/* Horizontal editorial filter bar (full width, no left sidebar). */}
+      <HorizontalFilterBar facets={facets.data} search={search} onChange={update} />
 
-        <section aria-labelledby="results-heading" className="min-w-0 space-y-4">
-          {/* Always there, one line high: the count, then the chosen filters. Choosing the first
-              filter fills the line instead of pushing the grid down. */}
-          <div className="flex min-h-8 flex-wrap items-center gap-x-4 gap-y-2">
-            <p id="results-heading" tabIndex={-1} className="text-sm text-stone-600 outline-none tabular-nums" aria-live="polite">
-              {products.isPending ? t('common.loading') : t('portal.catalog.count', { count: total, formatted: formatNumber(total, i18n.language) })}
-            </p>
-            <ActiveFilters facets={facets.data} search={search} onChange={update} onClear={clear} />
+      <section aria-labelledby="results-heading" className="min-w-0 space-y-4">
+        {/* Always there, one line high: the count, then the chosen filters. Choosing the first
+            filter fills the line instead of pushing the grid down. */}
+        <div className="flex min-h-8 flex-wrap items-center gap-x-4 gap-y-2">
+          <p id="results-heading" tabIndex={-1} className="text-sm text-stone-600 outline-none tabular-nums" aria-live="polite">
+            {products.isPending ? t('common.loading') : t('portal.catalog.count', { count: total, formatted: formatNumber(total, i18n.language) })}
+          </p>
+          <ActiveFilters facets={facets.data} search={search} onChange={update} onClear={clear} />
+        </div>
+        {/* Zero layout shift on Select All: screen readers get the announcement, visual feedback lives on the tiles + header/floating selection badge. */}
+        <p className="sr-only" role="status" aria-live="polite">
+          {selectAll.isSuccess ? t('portal.catalog.selectedAll', { count: selectAll.data }) : ''}
+        </p>
+        <ErrorNote error={selectAll.error ?? toggleError} />
+
+        {products.isPending ? (
+          // The grid's own shape while the first page loads: nothing below it moves when the articles arrive.
+          <div className={cx('grid', GRID[density])} role="status" aria-label={t('common.loading')}>
+            {Array.from({ length: 12 }, (_, i) => (
+              <TileSkeleton key={i} density={density} />
+            ))}
           </div>
-          {selectAll.isSuccess && <Notice tone="ok">{t('portal.catalog.selectedAll', { count: selectAll.data })}</Notice>}
-          <ErrorNote error={selectAll.error ?? toggleError} />
-          {total > max && selectAll.isSuccess && <Notice tone="warn">{t('portal.catalog.selectionCap', { max })}</Notice>}
-          {full && <Notice tone="warn">{t('portal.catalog.selectionFull', { max })}</Notice>}
+        ) : products.isError ? (
+          <ErrorNote error={products.error} onRetry={() => void products.refetch()} />
+        ) : colorTiles.length === 0 ? (
+          <EmptyState title={t('portal.catalog.emptyTitle')}>{nFilters || search.q ? t('portal.catalog.emptyFiltered') : t('portal.catalog.empty')}</EmptyState>
+        ) : (
+          // While the next answer is on its way the current articles stay, slightly dimmed.
+          <ul className={cx('grid transition-opacity duration-200 ease-out', products.isPlaceholderData && 'opacity-60', GRID[density])} aria-label={t('portal.catalog.results')} aria-busy={products.isPlaceholderData || undefined}>
+            {colorTiles.map(({ key, product, color }) => (
+              <li key={key}>
+                <ProductTile
+                  product={product}
+                  color={color}
+                  density={density}
+                  selected={selected.has(product.id)}
+                  onToggle={() => toggle(product.id)}
+                  onQuickView={() => setQuick({ product, color: color?.code })}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+        <LoadMore hasNext={!!products.hasNextPage} fetching={products.isFetchingNextPage} onMore={() => void products.fetchNextPage()} />
+      </section>
 
-          {products.isPending ? (
-            // The grid's own shape while the first page loads: nothing below it moves when the articles arrive.
-            <div className={cx('grid', GRID[density])} role="status" aria-label={t('common.loading')}>
-              {Array.from({ length: 8 }, (_, i) => (
-                <TileSkeleton key={i} density={density} />
-              ))}
-            </div>
-          ) : products.isError ? (
-            <ErrorNote error={products.error} onRetry={() => void products.refetch()} />
-          ) : items.length === 0 ? (
-            <EmptyState title={t('portal.catalog.emptyTitle')}>{nFilters || search.q ? t('portal.catalog.emptyFiltered') : t('portal.catalog.empty')}</EmptyState>
-          ) : (
-            // While the next answer is on its way the current articles stay, slightly dimmed.
-            <ul className={cx('grid transition-opacity duration-200 ease-out', products.isPlaceholderData && 'opacity-60', GRID[density])} aria-label={t('portal.catalog.results')} aria-busy={products.isPlaceholderData || undefined}>
-              {items.map((p) => (
-                <li key={p.id}>
-                  <ProductTile product={p} density={density} selected={selected.has(p.id)} onToggle={() => toggle(p.id)} onQuickView={() => setQuick(p)} />
-                </li>
-              ))}
-            </ul>
-          )}
-          <LoadMore hasNext={!!products.hasNextPage} fetching={products.isFetchingNextPage} onMore={() => void products.fetchNextPage()} />
-        </section>
-      </div>
-
-      {/* Floats over the page (no height of its own), so the first selected article adds nothing to the layout. */}
+      {/* Floats over the page (no height of its own), so selecting or hitting the selection cap never shifts the grid. */}
       <div className="pointer-events-none sticky bottom-4 z-30 flex h-0 justify-center">
-        {selected.size > 0 && (
-          <Link
-            to="/selection"
-            className="pointer-events-auto absolute bottom-0 inline-flex items-center gap-2 rounded-full bg-accent px-5 py-3 text-sm font-semibold whitespace-nowrap text-accent-contrast shadow-lg tabular-nums transition-[opacity,translate,scale] duration-200 ease-out active:scale-[0.96] starting:translate-y-2 starting:opacity-0"
-          >
-            {t('portal.catalog.selectedPill', { count: selected.size })}
-          </Link>
+        {(selected.size > 0 || full || (total > max && selectAll.isSuccess)) && (
+          <div className="pointer-events-auto absolute bottom-0 flex flex-col items-center gap-2">
+            {total > max && selectAll.isSuccess && <Notice tone="warn">{t('portal.catalog.selectionCap', { max })}</Notice>}
+            {full && <Notice tone="warn">{t('portal.catalog.selectionFull', { max })}</Notice>}
+            {selected.size > 0 && (
+              <Link
+                to="/selection"
+                className="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-3 text-sm font-semibold whitespace-nowrap text-accent-contrast shadow-lg tabular-nums transition-[opacity,translate,scale] duration-200 ease-out active:scale-[0.96] starting:translate-y-2 starting:opacity-0"
+              >
+                {t('portal.catalog.selectedPill', { count: selected.size })}
+              </Link>
+            )}
+          </div>
         )}
       </div>
 
@@ -251,10 +260,8 @@ export function CatalogScreen() {
           </>
         }
       >
-        {panel}
+        <FilterPanel facets={facets.data} search={search} onChange={update} />
       </Dialog>
-
-      <QuickView summary={quick} onClose={() => setQuick(null)} selected={!!quick && selected.has(quick.id)} onToggle={() => quick && toggle(quick.id)} />
 
       <BackgroundZipDialog
         open={zipOpen}
@@ -262,7 +269,14 @@ export function CatalogScreen() {
         title={t('portal.catalog.downloadAllTitle', { count: total })}
         description={t('portal.catalog.downloadAllIntro')}
         total={total}
-        input={{ source: 'filter', filter }}
+        input={{ source: 'filter', filter: cleanFilter(filter) }}
+      />
+      <QuickView
+        summary={quick?.product ?? null}
+        initialColor={quick?.color ?? null}
+        onClose={() => setQuick(null)}
+        selected={!!quick && selected.has(quick.product.id)}
+        onToggle={() => quick && toggle(quick.product.id)}
       />
     </div>
   )

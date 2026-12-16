@@ -39,7 +39,8 @@ test('a retailer starts on the brand’s start page and follows a tile into the 
   const list = page.getByRole('list', { name: 'Articles' })
   await expect(list.getByRole('listitem')).toHaveCount(2)
   await page.goto('./catalog')
-  await expect(list.getByRole('listitem')).toHaveCount(11)
+  await expect(page.getByText('11 articles')).toBeVisible()
+  await expect(list.getByRole('listitem')).toHaveCount(16)
   await shot(page, 'showroom-catalog', isMobile)
 })
 

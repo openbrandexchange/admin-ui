@@ -2,7 +2,8 @@
 import { infiniteQueryOptions, keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, api, rawRequest, req } from '../api/client'
 import { splitCodes } from '../lib/validate'
-import type { DownloadJobInput, GtinLookupResult, Problem, OrderLookupResult, PortalFilter, PortalViewer, ProductDetail, Selection } from '../api/types'
+import { sinceDays } from '../lib/prefs'
+import type { CollectionMediaItem, CollectionMediaResponse, DownloadJobInput, GtinLookupResult, Problem, OrderLookupResult, PortalFilter, PortalViewer, ProductDetail, Selection } from '../api/types'
 
 export const PAGE_SIZE = 48
 
@@ -12,6 +13,12 @@ export const viewerQuery = queryOptions({
   staleTime: 60_000,
 })
 export const useViewer = () => useQuery(viewerQuery)
+
+/** Convert catalog URL search params (including `new: '7' | '30' | '90'`) to canonical API filter. */
+export function toPortalFilter(s: PortalFilter & { new?: '7' | '30' | '90' }): PortalFilter {
+  const { new: days, ...rest } = s
+  return { ...rest, updated_since: days ? sinceDays(Number(days)) : undefined }
+}
 
 /** Drop empty filter values so query keys (and URLs) stay canonical. */
 export function cleanFilter(f: PortalFilter): PortalFilter {
@@ -36,6 +43,7 @@ export const portalProductsQuery = (filter: PortalFilter) =>
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.next_cursor ?? undefined,
     placeholderData: keepPreviousData,
+    staleTime: 30_000,
   })
 
 export const facetsQuery = (filter: PortalFilter) =>
@@ -67,6 +75,27 @@ export const portalProductQuery = (id: string) =>
         return getProduct(match.id)
       }
     },
+    staleTime: 60_000,
+  })
+
+/** Campaign film, reels and stills of one collection. Missing or 404/204 = empty list. */
+export const collectionMediaQuery = (collection: string) =>
+  queryOptions({
+    queryKey: ['portal', 'collection-media', collection],
+    queryFn: async (): Promise<CollectionMediaItem[]> => {
+      try {
+        const res = await rawRequest('GET', `/admin/api/portal/collections/${encodeURIComponent(collection)}/media`, {
+          headers: { Accept: 'application/json' },
+        })
+        if (res.status === 204) return []
+        const data = (await res.json().catch(() => null)) as Partial<CollectionMediaResponse> | null
+        return Array.isArray(data?.items) ? data.items : []
+      } catch {
+        return []
+      }
+    },
+    staleTime: 60_000,
+    retry: false,
   })
 
 /**

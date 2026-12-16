@@ -37,24 +37,43 @@ describe('a colour as a node sends it (hex)', () => {
 })
 
 describe('colour swatches in the portal', () => {
-  it('shows the brand’s own colour on a tile, in the colour filter and on its chip', async () => {
+  it('shows the brand’s own colour on each colour tile, in the colour filter and on its chip', async () => {
     const r = await loginAs('retailer')
     const grid = await screen.findByRole('list', { name: /articles/i })
-    // MN-1001 comes in Navy and Oatmeal: two real swatches, no zoomed-in photograph.
-    const navy = within(grid).getAllByRole('button', { name: /show colour navy/i })[0]
-    expect(navy.querySelector('[data-swatch]')).toHaveAttribute('data-swatch', '#1b2a4a')
-    expect(navy.querySelector('[data-swatch]')).toHaveStyle({ backgroundColor: 'rgb(27, 42, 74)' })
-    expect(navy.querySelector('img')).toBeNull()
+    // MN-1001 comes in Navy and Oatmeal: two separate colour tiles side-by-side with real swatches.
+    const navyLink = within(grid).getAllByRole('link', { name: /Fine Merino Crew-Neck Sweater · Navy · MN-1001/i })[0]
+    const navyCard = navyLink.closest('article')!
+    expect(navyCard.querySelector('[data-swatch]')).toHaveAttribute('data-swatch', '#1b2a4a')
+    expect(navyCard.querySelector('[data-swatch]')).toHaveStyle({ backgroundColor: 'rgb(27, 42, 74)' })
+    expect(within(grid).getByRole('link', { name: /Fine Merino Crew-Neck Sweater · Oatmeal · MN-1001/i })).toBeInTheDocument()
 
+    await r.user.click(await screen.findByRole('button', { name: /^colour/i }))
     const colours = await screen.findByRole('group', { name: /^colour$/i })
     const black = within(colours).getByRole('checkbox', { name: /black/i })
     expect(black.closest('label')!.querySelector('[data-swatch="#161616"]')).not.toBeNull()
-    // Only the colour filter has swatches.
+    await r.user.click(black)
+
+    await r.user.click(screen.getByRole('button', { name: /^product type/i }))
     expect((await screen.findByRole('group', { name: /product type/i })).querySelector('[data-swatch]')).toBeNull()
 
-    await r.user.click(black)
     const chips = await screen.findByRole('list', { name: /chosen filters/i })
     expect(within(chips).getByRole('button', { name: /black/i }).querySelector('[data-swatch="#161616"]')).not.toBeNull()
+    // Filtering by Black only expands the Black tile of MN-1002, never its Olive sibling.
+    await waitFor(() => {
+      const links = within(screen.getByRole('list', { name: /articles/i })).getAllByRole('link')
+      expect(links.some((a) => /MN-1002/i.test(a.getAttribute('aria-label') ?? '') && /Black/i.test(a.getAttribute('aria-label') ?? ''))).toBe(true)
+      expect(links.some((a) => /MN-1002/i.test(a.getAttribute('aria-label') ?? '') && /Olive/i.test(a.getAttribute('aria-label') ?? ''))).toBe(false)
+    })
+  })
+
+  it('opens the clicked colour on the product page and syncs the colour query param when switching', async () => {
+    const r = await loginAs('retailer')
+    const grid = await screen.findByRole('list', { name: /articles/i })
+    await r.user.click(within(grid).getByRole('link', { name: /Fine Merino Crew-Neck Sweater · Oatmeal · MN-1001/i }))
+    const picker = await screen.findByRole('radiogroup', { name: /colours/i })
+    expect(within(picker).getByRole('radio', { name: /oatmeal/i })).toBeChecked()
+    await r.user.click(within(picker).getByRole('radio', { name: /navy/i }))
+    await waitFor(() => expect(r.router.state.location.search).toMatchObject({ color: 'NVY' }))
   })
 
   it('shows them on the article page and in the sizes table', async () => {
@@ -87,12 +106,12 @@ describe('colour swatches in the portal', () => {
     server.use(http.get('*/admin/api/portal/products', () => HttpResponse.json({ items: [product], total: 1, next_cursor: null })))
     await loginAs('retailer')
     const grid = await screen.findByRole('list', { name: /articles/i })
-    const swatch = (name: RegExp) => within(grid).getByRole('button', { name })
+    const tileFor = (code: string) => within(grid).getByRole('link', { name: new RegExp(`Plain Tee · ${code} · X-1`, 'i') }).closest('article')!
     for (const code of ['AAA', 'BBB', 'CCC']) {
-      expect(swatch(new RegExp(`show colour ${code}`, 'i')).querySelector('[data-swatch]')).toBeNull()
-      expect(swatch(new RegExp(`show colour ${code}`, 'i')).querySelector('img')).toHaveAttribute('src', `http://localhost/${code}.png`)
+      expect(tileFor(code).querySelector('[data-swatch]')).toBeNull()
+      expect(tileFor(code).querySelector('img[src="http://localhost/' + code + '.png"]')).not.toBeNull()
     }
-    expect(swatch(/show colour DDD/i).querySelector('[data-swatch]')).toHaveAttribute('data-swatch', '#ffffff')
+    expect(tileFor('DDD').querySelector('[data-swatch]')).toHaveAttribute('data-swatch', '#ffffff')
   })
 })
 
@@ -152,7 +171,7 @@ describe('the catalogue stays where the reader is', () => {
     // As the "Catalog" link in the navigation does: the catalogue without a search.
     await r.router.navigate({ to: '/', search: {} })
     await waitFor(() => expect(screen.getByRole('searchbox')).toHaveValue(''))
-    await waitFor(() => expect(within(screen.getByRole('list', { name: /articles/i })).getAllByRole('listitem')).toHaveLength(11))
+    await waitFor(() => expect(screen.getByText(/^11 articles$/i)).toBeInTheDocument())
     // …and the text typed before does not come back by itself.
     await new Promise((done) => setTimeout(done, 450))
     expect((r.router.state.location.search as { q?: string }).q).toBeUndefined()
@@ -164,6 +183,7 @@ describe('the catalogue stays where the reader is', () => {
     const count = await screen.findByText(/^11 articles$/i)
     const line = count.parentElement!
     expect(within(line).queryByRole('list', { name: /chosen filters/i })).toBeNull()
+    await r.user.click(await screen.findByRole('button', { name: /^product type/i }))
     await r.user.click(within(await screen.findByRole('group', { name: /product type/i })).getByRole('checkbox', { name: /jeans/i }))
     // The chips arrive on the count's own line: nothing is inserted above the grid.
     expect(await within(line).findByRole('list', { name: /chosen filters/i })).toBeInTheDocument()

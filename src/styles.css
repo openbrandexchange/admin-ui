@@ -17,9 +17,9 @@
   --color-secondary-contrast: var(--secondary-contrast, #ffffff);
   /* Literal white for text on photographs (`white` follows the surface colour). */
   --color-snow: #ffffff;
-  --radius-control: 0.5rem;
-  --radius-card: 0.75rem;
-  --radius-image: 0.5rem;
+  --radius-control: 0.625rem;
+  --radius-card: 0.875rem;
+  --radius-image: 0.75rem;
   /* A shade darker than Tailwind's stone-500, so secondary text keeps 4.5:1 contrast (WCAG AA)
      on the stone-50/100 backgrounds too, not only on white. */
   --color-stone-500: oklch(50% 0.014 58);
