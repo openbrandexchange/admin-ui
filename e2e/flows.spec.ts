@@ -13,14 +13,15 @@ test.describe('retailer', () => {
   test('finds an article, downloads an image and builds a selection', async ({ page }) => {
     await logIn(page, buyer)
     const list = page.getByRole('list', { name: 'Articles' })
-    await expect(list.getByRole('listitem')).toHaveCount(11)
+    await expect(list.getByRole('listitem')).toHaveCount(16)
 
     // Search narrows the list and lands in the URL (shareable, survives reload).
+    // MN-1001 comes in 2 colours (Navy & Oatmeal), shown side-by-side.
     await page.getByRole('searchbox', { name: 'Search' }).fill('MN-1001')
-    await expect(list.getByRole('listitem')).toHaveCount(1)
+    await expect(list.getByRole('listitem')).toHaveCount(2)
     await expect(page).toHaveURL(/q=MN-1001/)
     await page.reload()
-    await expect(list.getByRole('listitem')).toHaveCount(1)
+    await expect(list.getByRole('listitem')).toHaveCount(2)
 
     await list.getByRole('link').first().click()
     await expect(page.getByRole('heading', { name: 'Sizes and EANs' })).toBeVisible()
@@ -105,8 +106,13 @@ test.describe('retailer', () => {
 
   test('logs out', async ({ page, isMobile }) => {
     await logIn(page, buyer)
-    if (isMobile) await page.getByRole('button', { name: 'Menu' }).click()
-    await page.getByRole('button', { name: 'Log out' }).click()
+    if (isMobile) {
+      await page.getByRole('button', { name: 'Menu' }).click()
+      await page.getByRole('button', { name: 'Log out' }).click()
+    } else {
+      await page.getByRole('button', { name: 'Account' }).click()
+      await page.getByRole('menuitem', { name: 'Log out' }).click()
+    }
     await expect(page).toHaveURL(/\/login/)
     await page.goto('./selection')
     await expect(page).toHaveURL(/\/login\?redirect=%2Fselection/)

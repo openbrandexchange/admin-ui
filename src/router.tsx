@@ -128,24 +128,49 @@ export const catalogRoute = createRoute({
   getParentRoute: () => portalLayout,
   path: 'catalog',
   validateSearch: catalogSearch,
+  loaderDeps: ({ search }) => search,
+  loader: ({ context, deps }) => {
+    void import('./queries/portal').then(({ facetsQuery, portalProductsQuery, toPortalFilter }) => {
+      const filter = toPortalFilter(deps)
+      void context.queryClient.prefetchInfiniteQuery(portalProductsQuery(filter))
+      void context.queryClient.prefetchQuery(facetsQuery(filter))
+    })
+  },
   component: lazyRouteComponent(() => import('./screens/portal/Catalog'), 'CatalogScreen'),
 })
 
 export const portalProductRoute = createRoute({
   getParentRoute: () => portalLayout,
   path: 'products/$id',
+  validateSearch: (s: Record<string, unknown>): { color?: string } => ({ color: str(s.color) }),
+  loader: ({ context, params }) => {
+    void import('./queries/portal').then(({ portalProductQuery }) => {
+      void context.queryClient.prefetchQuery(portalProductQuery(params.id))
+    })
+  },
   component: lazyRouteComponent(() => import('./screens/portal/ProductDetail'), 'PortalProductScreen'),
 })
 
 export const portalCampaignRoute = createRoute({
   getParentRoute: () => portalLayout,
   path: 'campaign/$collection',
+  validateSearch: (s: Record<string, unknown>): { play?: string } => ({ play: str(s.play) }),
+  loader: ({ context, params }) => {
+    void import('./queries/portal').then(({ collectionMediaQuery }) => {
+      void context.queryClient.prefetchQuery(collectionMediaQuery(params.collection))
+    })
+  },
   component: lazyRouteComponent(() => import('./screens/portal/Campaign'), 'CampaignScreen'),
 })
 
 const selectionRoute = createRoute({
   getParentRoute: () => portalLayout,
   path: 'selection',
+  loader: ({ context }) => {
+    void import('./queries/portal').then(({ selectionQuery }) => {
+      void context.queryClient.prefetchQuery(selectionQuery)
+    })
+  },
   component: lazyRouteComponent(() => import('./screens/portal/Selection'), 'SelectionScreen'),
 })
 
@@ -158,6 +183,11 @@ const eanRoute = createRoute({
 const downloadsRoute = createRoute({
   getParentRoute: () => portalLayout,
   path: 'downloads',
+  loader: ({ context }) => {
+    void import('./queries/portal').then(({ downloadJobsQuery }) => {
+      void context.queryClient.prefetchQuery(downloadJobsQuery)
+    })
+  },
   component: lazyRouteComponent(() => import('./screens/portal/Downloads'), 'DownloadsScreen'),
 })
 

@@ -14,7 +14,7 @@ export function LanguageSwitcher({ className }: { className?: string }) {
   const session = useQuery(sessionQuery)
   const updateMe = useUpdateMe()
   return (
-    <label className={cx('relative inline-flex items-center gap-1.5 text-sm text-stone-600', className)}>
+    <label className={cx('relative inline-flex h-9 items-center gap-1.5 rounded-full px-2.5 text-sm text-stone-600 transition-colors hover:bg-stone-100/80 hover:text-stone-900 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent', className)}>
       <IconGlobe size={16} />
       <span className="sr-only">{t('common.language')}</span>
       <select
@@ -26,7 +26,7 @@ export function LanguageSwitcher({ className }: { className?: string }) {
           if (session.data?.authenticated) updateMe.mutate({ language: lang })
         }}
         // As wide as the chosen language (where the browser can), not as the longest name in the list.
-        className="cursor-pointer appearance-none bg-transparent pr-1 font-medium text-stone-700 transition-colors field-sizing-content hover:text-stone-900"
+        className="cursor-pointer appearance-none bg-transparent pr-1 font-medium text-stone-700 outline-none transition-colors field-sizing-content hover:text-stone-900"
         data-testid="language-switcher"
       >
         {LANGUAGES.map((l) => (

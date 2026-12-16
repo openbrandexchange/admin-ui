@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { FacetValue, Facets } from '../../api/types'
 import { localized } from '../../lib/localized'
@@ -8,7 +8,7 @@ import { swatchHex } from '../../lib/swatch'
 import { QUALIFIERS } from '../../lib/vocab'
 import type { CatalogSearch } from '../../router'
 import { cx } from '../../ui/controls'
-import { IconX } from '../../ui/icons'
+import { IconChevronDown, IconX } from '../../ui/icons'
 import { Skeleton, Swatch } from '../../ui/media'
 import { useTermLabel, type TermFamily } from '../shared/ArticleData'
 
@@ -56,6 +56,7 @@ const FOLD = 8
 const legendCls = 'w-full border-t border-stone-200 pt-4 pb-2.5 font-sans text-sm font-semibold text-stone-900'
 const pillCls = 'h-8 rounded-full border px-3 text-xs font-medium transition-[color,background-color,border-color,scale] duration-150 active:scale-[0.96]'
 
+/** Mobile / sheet filter list (kept in the bottom sheet dialog on narrow screens). */
 export function FilterPanel({ facets, search, onChange }: { facets: Facets | undefined; search: CatalogSearch; onChange: (next: CatalogSearch) => void }) {
   const { t } = useTranslation()
   const label = useFacetLabel()
@@ -80,7 +81,7 @@ export function FilterPanel({ facets, search, onChange }: { facets: Facets | und
           ))}
         </div>
       </fieldset>
-      {/* The groups are on their way: hold their place, so the rail does not grow under the pointer. */}
+      {/* The groups are on their way: hold their place, so the sheet does not grow under the pointer. */}
       {!facets &&
         [5, 4, 3].map((rows, g) => (
           <div key={g} aria-hidden="true" className="pb-4">
@@ -98,11 +99,10 @@ export function FilterPanel({ facets, search, onChange }: { facets: Facets | und
           </div>
         ))}
       {GROUPS.map(({ key, facet, enumPrefix, family }) => {
-        // Claims in the vocabulary's order (organic, in conversion, recycled, pre-/post-consumer, ...), so related ones stay together.
-        // Collections follow natural drop ordering (newest season first, Drop 1..N).
         const values = family === 'qualifier' ? byVocabulary(facets?.[facet] ?? []) : key === 'collection' ? orderCollections(facets?.[facet] ?? []) : (facets?.[facet] ?? [])
         const chosen = search[key] ?? []
         if (!values.length && !chosen.length) return null
+        if (key === 'brand_id' && values.length <= 1 && !chosen.length) return null
         const folded = values.length > FOLD + 2 && !open.includes(key)
         const shown = folded ? values.filter((v, i) => i < FOLD || chosen.includes(v.value)) : values
         return (
@@ -142,6 +142,199 @@ export function FilterPanel({ facets, search, onChange }: { facets: Facets | und
   )
 }
 
+/**
+ * Full-width horizontal filter bar with refined floating popover panels per facet so the
+ * product grid uses 100% of the screen width without a permanent sidebar column.
+ */
+export function HorizontalFilterBar({
+  facets,
+  search,
+  onChange,
+}: {
+  facets: Facets | undefined
+  search: CatalogSearch
+  onChange: (next: CatalogSearch) => void
+}) {
+  const { t } = useTranslation()
+  const label = useFacetLabel()
+  const [openKey, setOpenKey] = useState<string | null>(null)
+  const [alignRight, setAlignRight] = useState(false)
+  const barRef = useRef<HTMLDivElement>(null)
+  const triggersRef = useRef<Record<string, HTMLButtonElement | null>>({})
+
+  const closeAndRestore = (key: string | null) => {
+    setOpenKey(null)
+    if (key) triggersRef.current[key]?.focus()
+  }
+
+  const togglePopover = (key: string, el: HTMLButtonElement | null) => {
+    if (openKey === key) {
+      setOpenKey(null)
+      return
+    }
+    if (el && typeof window !== 'undefined') {
+      const rect = el.getBoundingClientRect()
+      setAlignRight(rect.left + 300 > window.innerWidth - 16)
+    } else {
+      setAlignRight(false)
+    }
+    setOpenKey(key)
+  }
+
+  useEffect(() => {
+    if (!openKey) return
+    const onPointerDown = (e: PointerEvent) => {
+      if (barRef.current && !barRef.current.contains(e.target as Node)) setOpenKey(null)
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeAndRestore(openKey)
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [openKey])
+
+  const triggerCls = (active: boolean, open: boolean) =>
+    cx(
+      'inline-flex h-9 items-center gap-1.5 rounded-full border px-3.5 text-sm font-medium shadow-xs transition-[color,background-color,border-color,scale] duration-150 active:scale-[0.97]',
+      active
+        ? 'border-stone-900 bg-stone-900 text-white'
+        : open
+          ? 'border-stone-900 bg-white text-stone-900'
+          : 'border-stone-300 bg-white text-stone-700 hover:border-stone-500 hover:text-stone-900',
+    )
+
+  const popoverCls = cx(
+    'absolute top-full z-30 mt-2 min-w-60 max-w-80 rounded-[var(--radius-card)] border border-stone-200 bg-white p-2 shadow-lg ring-1 ring-black/5',
+    alignRight ? 'right-0' : 'left-0',
+  )
+
+  return (
+    <div
+      id="filters"
+      ref={barRef}
+      tabIndex={-1}
+      aria-label={t('portal.filters.title')}
+      onBlur={(e) => {
+        if (openKey && !e.currentTarget.contains(e.relatedTarget as Node | null)) setOpenKey(null)
+      }}
+      className="hidden min-h-9 flex-wrap items-center gap-2 outline-none @5xl:flex"
+    >
+      {/* New or updated */}
+      <div className="relative">
+        <button
+          ref={(el) => {
+            triggersRef.current.new = el
+          }}
+          type="button"
+          aria-expanded={openKey === 'new'}
+          aria-haspopup="true"
+          onClick={(e) => togglePopover('new', e.currentTarget)}
+          className={triggerCls(!!search.new, openKey === 'new')}
+        >
+          <span>{search.new ? t('portal.filters.lastDays', { count: Number(search.new) }) : t('portal.filters.new')}</span>
+          <IconChevronDown size={14} className={cx('transition-transform duration-150', openKey === 'new' && 'rotate-180')} />
+        </button>
+        {openKey === 'new' && (
+          <div role="group" aria-label={t('portal.filters.new')} className={popoverCls}>
+            <div className="flex flex-col gap-0.5">
+              {([undefined, '7', '30', '90'] as const).map((n) => {
+                const on = search.new === n
+                return (
+                  <button
+                    key={n ?? 'all'}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => {
+                      onChange({ ...search, new: n })
+                      closeAndRestore('new')
+                    }}
+                    className={cx(
+                      'flex h-9 w-full items-center justify-between rounded-[var(--radius-control)] px-3 text-left text-sm transition-colors',
+                      on ? 'bg-stone-100 font-medium text-stone-900' : 'text-stone-700 hover:bg-stone-50 hover:text-stone-900',
+                    )}
+                  >
+                    <span>{n ? t('portal.filters.lastDays', { count: Number(n) }) : t('portal.filters.anytime')}</span>
+                    {on && <span aria-hidden="true" className="size-1.5 rounded-full bg-stone-900" />}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Hold space while facets arrive so the bar never shifts the grid. */}
+      {!facets &&
+        [1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-9 w-28 rounded-full" />)}
+
+      {GROUPS.map(({ key, facet, enumPrefix, family }) => {
+        const values = family === 'qualifier' ? byVocabulary(facets?.[facet] ?? []) : key === 'collection' ? orderCollections(facets?.[facet] ?? []) : (facets?.[facet] ?? [])
+        const chosen = search[key] ?? []
+        if (!values.length && !chosen.length) return null
+        if (key === 'brand_id' && values.length <= 1 && !chosen.length) return null
+        const isOpen = openKey === key
+        const title = t(`portal.filters.${key}`)
+        return (
+          <div key={key} className="relative">
+            <button
+              ref={(el) => {
+                triggersRef.current[key] = el
+              }}
+              type="button"
+              aria-expanded={isOpen}
+              aria-haspopup="true"
+              onClick={(e) => togglePopover(key, e.currentTarget)}
+              className={triggerCls(chosen.length > 0, isOpen)}
+            >
+              <span>{title}</span>
+              {chosen.length > 0 && (
+                <span className="inline-grid h-5 min-w-5 place-items-center rounded-full bg-white/20 px-1.5 text-xs font-semibold tabular-nums">
+                  {chosen.length}
+                </span>
+              )}
+              <IconChevronDown size={14} className={cx('transition-transform duration-150', isOpen && 'rotate-180')} />
+            </button>
+            {isOpen && (
+              <div role="group" aria-label={title} className={cx(popoverCls, 'max-h-80 overflow-y-auto')}>
+                <ul className="space-y-0.5">
+                  {values.map((v) => {
+                    const on = chosen.includes(v.value)
+                    const hex = key === 'color' ? swatchHex(v.hex) : null
+                    return (
+                      <li key={v.value}>
+                        <label
+                          className={cx(
+                            'flex min-h-9 cursor-pointer items-center gap-2.5 rounded-[var(--radius-control)] px-2.5 py-1.5 text-sm transition-colors',
+                            on ? 'bg-stone-100 font-medium text-stone-900' : 'text-stone-700 hover:bg-stone-50 hover:text-stone-900',
+                          )}
+                        >
+                          <input
+                            type="checkbox"
+                            className="size-4 shrink-0 accent-accent"
+                            checked={on}
+                            onChange={() => onChange({ ...search, [key]: on ? chosen.filter((x) => x !== v.value) : [...chosen, v.value] })}
+                          />
+                          {hex && <Swatch hex={hex} size="xs" />}
+                          <span className="flex-1 truncate">{label(v, enumPrefix, family)}</span>
+                          <span className="text-xs text-stone-500 tabular-nums">{v.count}</span>
+                        </label>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </div>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 /** The chosen filter values as removable chips above the grid. Nothing when no filter is chosen. */
 export function ActiveFilters({ facets, search, onChange, onClear }: { facets: Facets | undefined; search: CatalogSearch; onChange: (next: CatalogSearch) => void; onClear: () => void }) {
   const { t } = useTranslation()
@@ -163,7 +356,7 @@ export function ActiveFilters({ facets, search, onChange, onClear }: { facets: F
             <button
               type="button"
               onClick={c.remove}
-              className={cx('inline-flex h-8 items-center gap-1.5 rounded-full border border-stone-300 bg-white pr-2 text-xs font-medium text-stone-800 transition-[border-color,scale] duration-150 hover:border-stone-500 active:scale-[0.96]', c.hex ? 'pl-2' : 'pl-3')}
+              className={cx('inline-flex h-8 items-center gap-1.5 rounded-full border border-stone-300 bg-white pr-2 text-xs font-medium text-stone-800 shadow-xs transition-[border-color,scale] duration-150 hover:border-stone-500 active:scale-[0.96]', c.hex ? 'pl-2' : 'pl-3')}
             >
               {c.hex && <Swatch hex={c.hex} size="xs" />}
               {c.text}

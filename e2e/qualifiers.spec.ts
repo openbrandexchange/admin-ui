@@ -61,27 +61,28 @@ test('adding and removing a material keeps the keyboard where the work continues
 test('a retailer filters on two claims, keeps them in the address and downloads exactly them', async ({ page, isMobile }) => {
   await logIn(page, buyer)
   const list = page.getByRole('list', { name: 'Articles' })
-  await expect(list.getByRole('listitem')).toHaveCount(11)
+  await expect(list.getByRole('listitem')).toHaveCount(16)
   if (isMobile) await page.getByRole('button', { name: /^Filters/ }).click()
+  else await page.getByRole('button', { name: /^Sustainability/ }).click()
   const claims = page.getByRole('group', { name: 'Sustainability', exact: true })
   await expect(claims).toBeVisible()
   const organic = claims.getByRole('checkbox', { name: /^Organic/ })
   const post = claims.getByRole('checkbox', { name: /^Post-consumer/ })
   if (isMobile) {
     await organic.tap()
-    await expect(list.getByRole('listitem')).toHaveCount(1)
+    await expect(page.getByText('1 article', { exact: true })).toBeVisible()
     await post.tap()
   } else {
     await organic.focus()
     await page.keyboard.press('Space')
-    await expect(list.getByRole('listitem')).toHaveCount(1)
+    await expect(page.getByText('1 article', { exact: true })).toBeVisible()
     // Focus stays on the filter while the results change.
     await expect(organic).toBeFocused()
     await post.focus()
     await page.keyboard.press('Space')
     await expect(post).toBeFocused()
   }
-  await expect(list.getByRole('listitem')).toHaveCount(2)
+  await expect(page.getByText('2 articles', { exact: true })).toBeVisible()
   await expect(list).toContainText('MN-1003')
   await expect(list).toContainText('MN-1009')
   await expect.poll(() => new URL(page.url()).searchParams.get('qualifier')).toBe(JSON.stringify(['organic', 'post_consumer']))
@@ -90,14 +91,17 @@ test('a retailer filters on two claims, keeps them in the address and downloads 
 
   // A shared or reloaded link keeps the filter.
   await page.reload()
-  await expect(list.getByRole('listitem')).toHaveCount(2)
+  await expect(page.getByText('2 articles', { exact: true })).toBeVisible()
   if (isMobile) {
     await expect(page.getByRole('button', { name: /^Filters/ })).toContainText('2')
     await page.getByRole('button', { name: /^Filters/ }).click()
+  } else {
+    await page.getByRole('button', { name: /^Sustainability/ }).click()
   }
   await expect(page.getByRole('group', { name: 'Sustainability', exact: true }).getByRole('checkbox', { name: /^Organic/ })).toBeChecked()
-  // On a phone the filters are a sheet: back to the articles.
+  // Close popover / sheet before opening Download all.
   if (isMobile) await page.getByRole('button', { name: 'Show 2 articles' }).click()
+  else await page.keyboard.press('Escape')
 
   // "Download all" sends the same filter to the node.
   const request = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/admin/api/portal/download-jobs'))
@@ -110,7 +114,7 @@ test('a retailer filters on two claims, keeps them in the address and downloads 
   // Starting the download redirects to Downloads; going back returns to the filtered catalog.
   await expect(page).toHaveURL(/\/downloads/)
   await page.goBack()
-  await expect(list.getByRole('listitem')).toHaveCount(2)
+  await expect(page.getByText('2 articles')).toBeVisible()
   await page.getByRole('button', { name: 'Clear filters' }).click()
-  await expect(list.getByRole('listitem')).toHaveCount(11)
+  await expect(list.getByRole('listitem')).toHaveCount(16)
 })

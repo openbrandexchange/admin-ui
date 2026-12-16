@@ -1,9 +1,9 @@
 // Dedicated campaign page for a collection (/campaign/$collection): full-width editorial
-// showcase of the campaign film (inline player), vertical reels, and all campaign stills
-// with per-item downloads and full-resolution lightbox inspection.
-import { useState } from 'react'
+// showcase on clean surface panels where the campaign film and every vertical reel play inline
+// directly on click (no video popup), plus full-width stills with per-item downloads.
+import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Link, useParams } from '@tanstack/react-router'
+import { Link, useParams, useSearch } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import type { CollectionMediaItem } from '../../api/types'
 import { apiUrl } from '../../api/client'
@@ -16,17 +16,20 @@ import { MediaLightbox, collectionMediaQuery, formatDuration, mediaSummaryCounts
 
 type MediaTab = 'all' | 'film' | 'reel' | 'still'
 
+const surfaceCls = 'rounded-[var(--radius-card)] border border-stone-200/80 bg-white p-4 shadow-xs @[40rem]:p-6'
+
 export function CampaignScreen() {
   const { t } = useTranslation()
   const { collection } = useParams({ from: '/portal/campaign/$collection' })
+  const { play } = useSearch({ from: '/portal/campaign/$collection' })
   const query = useQuery(collectionMediaQuery(collection))
   const [tab, setTab] = useState<MediaTab>('all')
-  const [playingFilms, setPlayingFilms] = useState<Record<string, boolean>>({})
-  const [active, setActive] = useState<number | null>(null)
+  // One active inline video (campaign film or reel) at a time; pre-seeded when arriving via `?play=`.
+  const [playingId, setPlayingId] = useState<string | null>(play ?? null)
+  const [activeStill, setActiveStill] = useState<number | null>(null)
 
   const items = query.data ?? []
   const { films, reels, stills, all, counts } = mediaSummaryCounts(items, t)
-  const open = (m: CollectionMediaItem) => setActive(all.indexOf(m))
 
   const availableTabs: { value: MediaTab; label: string }[] = [
     { value: 'all', label: t('portal.collections.all') },
@@ -45,7 +48,7 @@ export function CampaignScreen() {
   const singleDownloadUrl = stills.length > 0 ? apiUrl(`/admin/api/portal/collections/${encodeURIComponent(collection)}/media/zip`) : films[0]?.download_url ?? null
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <div className="space-y-3">
         <Link to="/catalog" search={{ collection: [collection] }} className="inline-flex h-6 items-center gap-1 text-sm text-stone-600 transition-colors hover:text-stone-900">
           <IconChevronLeft size={16} />
@@ -91,10 +94,11 @@ export function CampaignScreen() {
           }
         />
       ) : (
-        <div className="space-y-10">
+        <div className="space-y-6">
           {pairFilmAndReels ? (
             <div
               className={cx(
+                surfaceCls,
                 'grid gap-6 @7xl:gap-8',
                 reels.length === 1
                   ? '@5xl:grid-cols-[minmax(0,2.8fr)_minmax(0,1fr)]'
@@ -117,7 +121,7 @@ export function CampaignScreen() {
                     </a>
                   )}
                 </div>
-                <FilmCard film={films[0]} playing={!!playingFilms[films[0].id]} onPlay={() => setPlayingFilms((prev) => ({ ...prev, [films[0].id]: true }))} />
+                <FilmCard film={films[0]} playing={playingId === films[0].id} autoFocusPlay={play === films[0].id} onPlay={() => setPlayingId(films[0].id)} />
               </section>
 
               <section className="flex min-w-0 flex-col gap-3" aria-labelledby="campaign-reels-heading">
@@ -134,7 +138,7 @@ export function CampaignScreen() {
                   )}
                 >
                   {reels.map((reel, idx) => (
-                    <ReelCard key={reel.id} reel={reel} idx={idx} onOpen={() => open(reel)} />
+                    <ReelCard key={reel.id} reel={reel} idx={idx} playing={playingId === reel.id} autoFocusPlay={play === reel.id} onPlay={() => setPlayingId(reel.id)} />
                   ))}
                 </ul>
               </section>
@@ -142,14 +146,14 @@ export function CampaignScreen() {
           ) : (
             <>
               {showFilms && (
-                <section className="space-y-4" aria-labelledby="campaign-films-heading">
+                <section className={cx(surfaceCls, 'space-y-4')} aria-labelledby="campaign-films-heading">
                   <h2 id="campaign-films-heading" className="display text-2xl text-stone-900">
                     {t('portal.media.film')}
                   </h2>
                   <div className={cx('grid gap-5', films.length > 1 ? '@5xl:grid-cols-2' : 'max-w-4xl')}>
                     {films.map((film) => (
                       <div key={film.id} className="space-y-2.5">
-                        <FilmCard film={film} playing={!!playingFilms[film.id]} onPlay={() => setPlayingFilms((prev) => ({ ...prev, [film.id]: true }))} />
+                        <FilmCard film={film} playing={playingId === film.id} autoFocusPlay={play === film.id} onPlay={() => setPlayingId(film.id)} />
                         {film.download_url && (
                           <div className="flex justify-end">
                             <a href={film.download_url} download className={cx(buttonClass('secondary', 'sm'), 'h-9 px-3')}>
@@ -165,7 +169,7 @@ export function CampaignScreen() {
               )}
 
               {showReels && (
-                <section className="space-y-4" aria-labelledby="campaign-reels-heading">
+                <section className={cx(surfaceCls, 'space-y-4')} aria-labelledby="campaign-reels-heading">
                   <div className="flex items-baseline gap-2.5">
                     <h2 id="campaign-reels-heading" className="display text-2xl text-stone-900">
                       {t('portal.media.reels')}
@@ -174,7 +178,7 @@ export function CampaignScreen() {
                   </div>
                   <ul className="grid grid-cols-2 gap-3 @[36rem]:grid-cols-3 @5xl:grid-cols-4 @7xl:grid-cols-5 @[104rem]:grid-cols-6 @5xl:gap-4">
                     {reels.map((reel, idx) => (
-                      <ReelCard key={reel.id} reel={reel} idx={idx} onOpen={() => open(reel)} />
+                      <ReelCard key={reel.id} reel={reel} idx={idx} playing={playingId === reel.id} onPlay={() => setPlayingId(reel.id)} />
                     ))}
                   </ul>
                 </section>
@@ -183,7 +187,7 @@ export function CampaignScreen() {
           )}
 
           {showStills && (
-            <section className="space-y-4" aria-labelledby="campaign-stills-heading">
+            <section className={cx(surfaceCls, 'space-y-4')} aria-labelledby="campaign-stills-heading">
               <div className="flex items-baseline gap-2.5">
                 <h2 id="campaign-stills-heading" className="display text-2xl text-stone-900">
                   {t('portal.media.stills')}
@@ -198,7 +202,7 @@ export function CampaignScreen() {
                       <button
                         type="button"
                         aria-label={label}
-                        onClick={() => open(still)}
+                        onClick={() => setActiveStill(idx)}
                         className="block size-full cursor-pointer text-left focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
                       >
                         <FadeImg src={still.poster_url || still.url} alt="" loading="lazy" className="size-full object-cover object-[50%_20%] transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:group-hover:scale-100" />
@@ -223,21 +227,47 @@ export function CampaignScreen() {
         </div>
       )}
 
-      <MediaLightbox items={all} index={active} onIndex={setActive} />
+      <MediaLightbox items={stills} index={activeStill} onIndex={setActiveStill} />
     </div>
   )
 }
 
-function FilmCard({ film, playing, onPlay }: { film: CollectionMediaItem; playing: boolean; onPlay: () => void }) {
+/**
+ * Inline `<video>` player that attempts playback immediately when activated, falls back to muted
+ * autoplay if the browser blocks unmuted playback after client-side navigation, and scrolls the
+ * clicked video into view on narrow screens when arriving via `?play=`.
+ */
+function InlineVideo({ item, className, scrollIntoView }: { item: CollectionMediaItem; className: string; scrollIntoView?: boolean }) {
+  const ref = useRef<HTMLVideoElement>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    if (scrollIntoView && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+    }
+    const p = el.play?.()
+    if (p && typeof p.catch === 'function') {
+      void p.catch(() => {
+        el.muted = true
+        void el.play?.().catch(() => {})
+      })
+    }
+  }, [item.id, scrollIntoView])
+  return (
+    <video ref={ref} key={item.id} src={item.url} poster={item.poster_url ?? undefined} controls autoPlay playsInline className={className}>
+      <track kind="captions" />
+    </video>
+  )
+}
+
+function FilmCard({ film, playing, autoFocusPlay, onPlay }: { film: CollectionMediaItem; playing: boolean; autoFocusPlay?: boolean; onPlay: () => void }) {
   const { t } = useTranslation()
   const dur = formatDuration(film.duration_seconds)
   const label = film.title || t('portal.media.film')
   return (
     <div className="group relative aspect-[16/9] overflow-hidden rounded-[var(--radius-image)] bg-stone-900 shadow-sm outline-1 -outline-offset-1 outline-black/10 scheme-dark:outline-white/12">
       {playing ? (
-        <video src={film.url} poster={film.poster_url ?? undefined} controls autoPlay playsInline className="size-full bg-black object-contain">
-          <track kind="captions" />
-        </video>
+        <InlineVideo item={film} scrollIntoView={autoFocusPlay} className="size-full bg-black object-contain" />
       ) : (
         <button type="button" aria-label={`${t('portal.media.play')} ${label}`} onClick={onPlay} className="block size-full cursor-pointer text-left focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none">
           {film.poster_url ? (
@@ -267,26 +297,30 @@ function FilmCard({ film, playing, onPlay }: { film: CollectionMediaItem; playin
   )
 }
 
-function ReelCard({ reel, idx, onOpen }: { reel: CollectionMediaItem; idx: number; onOpen: () => void }) {
+function ReelCard({ reel, idx, playing, autoFocusPlay, onPlay }: { reel: CollectionMediaItem; idx: number; playing: boolean; autoFocusPlay?: boolean; onPlay: () => void }) {
   const { t } = useTranslation()
   const dur = formatDuration(reel.duration_seconds)
   const label = reel.title || `${t('portal.media.reels')} ${idx + 1}`
   return (
     <li className="group relative aspect-[9/16] overflow-hidden rounded-[var(--radius-image)] bg-stone-900 shadow-xs outline-1 -outline-offset-1 outline-black/10 scheme-dark:outline-white/12">
-      <button type="button" aria-label={label} onClick={onOpen} className="block size-full cursor-pointer text-left focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none">
-        {reel.poster_url ? (
-          <FadeImg src={reel.poster_url} alt="" loading="lazy" className="size-full object-cover object-[50%_20%] transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:group-hover:scale-100" />
-        ) : (
-          <video src={reel.url} muted playsInline preload="metadata" className="size-full object-cover" />
-        )}
-        <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/70 to-transparent" />
-        <span className="absolute inset-x-3 bottom-3 flex items-end justify-between gap-2">
-          <span className="inline-flex items-center gap-1 rounded-full bg-black/60 px-2.5 py-0.5 text-xs font-medium text-white backdrop-blur-xs tabular-nums">
-            <IconVideo size={11} />
-            {dur ?? t('portal.media.play')}
+      {playing ? (
+        <InlineVideo item={reel} scrollIntoView={autoFocusPlay} className="size-full bg-black object-cover" />
+      ) : (
+        <button type="button" aria-label={label} onClick={onPlay} className="block size-full cursor-pointer text-left focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none">
+          {reel.poster_url ? (
+            <FadeImg src={reel.poster_url} alt="" loading="lazy" className="size-full object-cover object-[50%_20%] transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:group-hover:scale-100" />
+          ) : (
+            <video src={reel.url} muted playsInline preload="metadata" className="size-full object-cover" />
+          )}
+          <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/70 to-transparent" />
+          <span className="absolute inset-x-3 bottom-3 flex items-end justify-between gap-2">
+            <span className="inline-flex items-center gap-1 rounded-full bg-black/60 px-2.5 py-0.5 text-xs font-medium text-white backdrop-blur-xs tabular-nums">
+              <IconVideo size={11} />
+              {dur ?? t('portal.media.play')}
+            </span>
           </span>
-        </span>
-      </button>
+        </button>
+      )}
       {reel.download_url && (
         <a
           href={reel.download_url}
@@ -305,9 +339,11 @@ function ReelCard({ reel, idx, onOpen }: { reel: CollectionMediaItem; idx: numbe
 function CampaignSkeleton() {
   const { t } = useTranslation()
   return (
-    <div className="space-y-8" role="status" aria-label={t('common.loading')}>
-      <Skeleton className="aspect-[16/9] max-w-4xl rounded-[var(--radius-image)]" />
-      <div className="grid grid-cols-2 gap-3 @[36rem]:grid-cols-3 @5xl:grid-cols-4 @7xl:grid-cols-5 @[104rem]:grid-cols-6 @5xl:gap-4">
+    <div className="space-y-6" role="status" aria-label={t('common.loading')}>
+      <div className={surfaceCls}>
+        <Skeleton className="aspect-[16/9] max-w-4xl rounded-[var(--radius-image)]" />
+      </div>
+      <div className={cx(surfaceCls, 'grid grid-cols-2 gap-3 @[36rem]:grid-cols-3 @5xl:grid-cols-4 @7xl:grid-cols-5 @[104rem]:grid-cols-6 @5xl:gap-4')}>
         {Array.from({ length: 12 }, (_, i) => (
           <Skeleton key={i} className="aspect-[4/5] rounded-[var(--radius-image)]" />
         ))}

@@ -1,18 +1,21 @@
 // Optional collection campaign media (campaign film, vertical reels, editorial stills):
-// on the catalog page, an editorial bento with the campaign film twice as large on the left
-// and a matching 2-row portrait grid of reels & stills beside it. "View all" and the "+N" tile
-// navigate to the dedicated Campaign page (/campaign/$collection) instead of opening a popup.
+// on the catalog page, an editorial surface card with the campaign film twice as large on the left
+// and a matching 2-row portrait grid of reels & stills beside it. Every tile and "View all"
+// navigates directly to the dedicated Campaign page (/campaign/$collection) — no catalog popup.
 import { useEffect, useState } from 'react'
-import { queryOptions, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
-import type { CollectionMediaItem, CollectionMediaResponse } from '../../api/types'
+import type { CollectionMediaItem } from '../../api/types'
 import { apiUrl } from '../../api/client'
+import { collectionMediaQuery } from '../../queries/portal'
 import { buttonClass, cx } from '../../ui/controls'
 import { Dialog } from '../../ui/feedback'
 import { IconChevronLeft, IconDownload, IconGrid, IconVideo } from '../../ui/icons'
 import { FadeImg } from '../../ui/media'
+
+export { collectionMediaQuery }
 
 export function formatDuration(seconds: number | null | undefined): string | null {
   if (!seconds || !Number.isFinite(seconds) || seconds <= 0) return null
@@ -22,47 +25,31 @@ export function formatDuration(seconds: number | null | undefined): string | nul
   return `${mins}:${rem < 10 ? '0' : ''}${rem}`
 }
 
-export async function fetchCollectionMedia(collection: string): Promise<CollectionMediaItem[]> {
-  const res = await fetch(apiUrl(`/admin/api/portal/collections/${encodeURIComponent(collection)}/media`), { credentials: 'include' })
-  if (res.status === 404 || res.status === 204) return []
-  if (!res.ok) return []
-  const data = (await res.json().catch(() => null)) as CollectionMediaResponse | null
-  return Array.isArray(data?.items) ? data.items : []
-}
-
-export function collectionMediaQuery(collection: string) {
-  return queryOptions({
-    queryKey: ['portal', 'collection-media', collection],
-    queryFn: () => fetchCollectionMedia(collection),
-    staleTime: 60_000,
-    retry: false,
-  })
-}
-
 export function mediaSummaryCounts(items: CollectionMediaItem[], t: TFunction) {
   const films = items.filter((m) => m.kind === 'film')
   const reels = items.filter((m) => m.kind === 'reel')
   const stills = items.filter((m) => m.kind === 'still')
+  const all = [...films, ...reels, ...stills]
   const counts = [
     stills.length ? t('portal.tile.images', { count: stills.length }) : null,
     films.length ? t('portal.media.films', { count: films.length }) : null,
     reels.length ? t('portal.media.reelCount', { count: reels.length }) : null,
-  ].filter((c): c is string => Boolean(c))
-  return { films, reels, stills, all: [...films, ...reels, ...stills], counts }
+  ].filter(Boolean) as string[]
+  return { films, reels, stills, all, counts }
 }
 
 /**
- * Computes the hero bento dimensions from the section width so the 16:9 campaign film stays
- * prominent (~2× taller & wider than a single strip row) while every adjacent portrait tile
- * keeps clean ~4:5 proportions edge-to-edge on any screen from laptop to ultrawide.
+ * Computes the hero-bento geometry from the section's real pixel width so the 16:9 campaign film
+ * sits ~2x taller and wider on the left while a 2-row portrait grid fills the remaining width
+ * with natural ~4:5 proportions and zero distortion across desktop and ultrawide screens.
  */
 function bentoLayout(width: number, hasFilm: boolean, restCount: number): { stacked: boolean; height: number; cols: number; slots: number } {
   if (width > 0 && width < 960) {
     const cols = width < 520 ? 3 : 4
-    return { stacked: true, height: 0, cols, slots: hasFilm ? cols * 2 : cols * 2 }
+    return { stacked: true, height: 0, cols, slots: cols * 2 }
   }
   // Default (SSR / jsdom tests where width is 0): clean 4×2 desktop bento beside the 16:9 film.
-  const w = width || 1360
+  const w = width ? Math.max(320, width - 40) : 1360
   const height = w >= 2000 ? 432 : w >= 1650 ? 408 : w >= 1240 ? 384 : 336
   const gap = 12
   const tileGap = 10
@@ -92,13 +79,12 @@ function useContainerWidth(node: HTMLElement | null): number {
 }
 
 const tileCls =
-  'group relative block size-full cursor-pointer overflow-hidden rounded-[var(--radius-image)] outline-1 -outline-offset-1 outline-black/10 scheme-dark:outline-white/12 text-left focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none'
+  'group relative block size-full overflow-hidden rounded-[var(--radius-image)] outline-1 -outline-offset-1 outline-black/10 scheme-dark:outline-white/12 text-left focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none'
 const zoomCls = 'size-full object-cover object-[50%_20%] transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:group-hover:scale-100'
 
 export function CollectionMediaSection({ collection }: { collection: string }) {
   const { t } = useTranslation()
   const [sectionEl, setSectionEl] = useState<HTMLElement | null>(null)
-  const [active, setActive] = useState<number | null>(null)
   const width = useContainerWidth(sectionEl)
   const query = useQuery(collectionMediaQuery(collection))
 
@@ -108,7 +94,6 @@ export function CollectionMediaSection({ collection }: { collection: string }) {
   const { films, stills, all, counts } = mediaSummaryCounts(items, t)
   const heroFilm = films[0] ?? null
   const rest = heroFilm ? all.slice(1) : all
-  const open = (m: CollectionMediaItem) => setActive(all.indexOf(m))
   const layout = bentoLayout(width, !!heroFilm, rest.length)
   const hasOverflow = rest.length > layout.slots
   const visibleRest = hasOverflow ? rest.slice(0, Math.max(1, layout.slots - 1)) : rest
@@ -116,19 +101,23 @@ export function CollectionMediaSection({ collection }: { collection: string }) {
   const overflowPreview = hasOverflow ? rest[visibleRest.length] : null
 
   return (
-    <section ref={setSectionEl} className="space-y-3" aria-labelledby="campaign-media">
+    <section
+      ref={setSectionEl}
+      className="space-y-3.5 rounded-[var(--radius-card)] border border-stone-200/80 bg-white p-4 shadow-xs @[40rem]:p-5"
+      aria-labelledby="campaign-media"
+    >
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <h2 id="campaign-media" className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
           <span className="display text-xl text-stone-900">{t('portal.media.campaign')}</span>
           {counts.length > 0 && <span className="font-sans text-sm font-normal tracking-normal text-stone-500 tabular-nums">{counts.join(' · ')}</span>}
         </h2>
         <div className="flex flex-wrap items-center gap-2">
-          <Link to="/campaign/$collection" params={{ collection }} className={cx(buttonClass('secondary', 'sm'), 'h-9 px-3')}>
+          <Link to="/campaign/$collection" params={{ collection }} className={cx(buttonClass('secondary', 'sm'), 'h-9 px-2.5 text-xs @[30rem]:px-3 @[30rem]:text-sm')}>
             <IconGrid size={15} />
             {t('common.viewAll')}
           </Link>
           {stills.length > 0 && (
-            <a href={apiUrl(`/admin/api/portal/collections/${encodeURIComponent(collection)}/media/zip`)} download className={cx(buttonClass('secondary', 'sm'), 'h-9 px-3')}>
+            <a href={apiUrl(`/admin/api/portal/collections/${encodeURIComponent(collection)}/media/zip`)} download className={cx(buttonClass('secondary', 'sm'), 'h-9 px-2.5 text-xs @[30rem]:px-3 @[30rem]:text-sm')}>
               <IconDownload size={15} />
               {t('portal.media.download')}
             </a>
@@ -146,11 +135,12 @@ export function CollectionMediaSection({ collection }: { collection: string }) {
             )}
             style={!layout.stacked && rest.length > 0 ? { height: `${layout.height}px` } : undefined}
           >
-            <button
-              type="button"
+            <Link
+              to="/campaign/$collection"
+              params={{ collection }}
+              search={{ play: heroFilm.id }}
               aria-label={`${t('portal.media.play')} ${heroFilm.title || t('portal.media.film')}`}
-              onClick={() => open(heroFilm)}
-              className="block size-full cursor-pointer text-left focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+              className="block size-full text-left focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
             >
               {heroFilm.poster_url ? <FadeImg src={heroFilm.poster_url} alt="" className={zoomCls} /> : <video src={heroFilm.url} muted playsInline preload="metadata" className="size-full object-cover" />}
               <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
@@ -169,7 +159,7 @@ export function CollectionMediaSection({ collection }: { collection: string }) {
                   {t('portal.media.play')}
                 </span>
               </span>
-            </button>
+            </Link>
             {heroFilm.download_url && (
               <a
                 href={heroFilm.download_url}
@@ -185,31 +175,21 @@ export function CollectionMediaSection({ collection }: { collection: string }) {
 
           {rest.length > 0 && (
             <ul
-              className={cx('grid min-w-0 flex-1 gap-2.5', !layout.stacked && (rest.length > 2 ? 'grid-rows-2' : 'grid-rows-1'))}
+              className="grid min-w-0 flex-1 gap-2.5"
               style={{
                 gridTemplateColumns: `repeat(${layout.cols}, minmax(0, 1fr))`,
-                ...(!layout.stacked ? { height: `${layout.height}px` } : {}),
+                gridTemplateRows: layout.stacked ? undefined : 'repeat(2, minmax(0, 1fr))',
+                height: layout.stacked ? undefined : `${layout.height}px`,
               }}
             >
-              {visibleRest.map((item, idx) => (
-                <li key={item.id} className={cx('min-h-0 min-w-0', layout.stacked && 'aspect-[4/5]')}>
-                  <MediaPreviewTile item={item} idx={idx} onOpen={() => open(item)} />
+              {visibleRest.map((m, idx) => (
+                <li key={m.id} className={cx('min-h-0 min-w-0', layout.stacked && 'aspect-[4/5]')}>
+                  <BentoTile item={m} idx={idx} collection={collection} />
                 </li>
               ))}
               {hasOverflow && (
                 <li className={cx('min-h-0 min-w-0', layout.stacked && 'aspect-[4/5]')}>
-                  <Link
-                    to="/campaign/$collection"
-                    params={{ collection }}
-                    aria-label={`${t('common.viewAll')} (${all.length})`}
-                    className={cx(tileCls, 'bg-stone-900')}
-                  >
-                    {overflowPreview && <FadeImg src={overflowPreview.poster_url || overflowPreview.url} alt="" loading="lazy" className="size-full scale-105 object-cover object-[50%_20%] opacity-60 blur-[1px] transition-transform duration-300 group-hover:scale-110" />}
-                    <span className="absolute inset-0 flex flex-col items-center justify-center gap-0.5 bg-black/45 px-2 text-center text-snow transition-colors group-hover:bg-black/55">
-                      <span className="text-2xl font-semibold tabular-nums">+{overflowCount}</span>
-                      <span className="text-xs font-medium text-white/90">{t('common.viewAll')}</span>
-                    </span>
-                  </Link>
+                  <OverflowTile collection={collection} preview={overflowPreview} count={overflowCount} />
                 </li>
               )}
             </ul>
@@ -217,168 +197,137 @@ export function CollectionMediaSection({ collection }: { collection: string }) {
         </div>
       ) : (
         <ul className="grid gap-2.5" style={{ gridTemplateColumns: `repeat(${layout.cols}, minmax(0, 1fr))` }}>
-          {visibleRest.map((item, idx) => (
-            <li key={item.id} className="aspect-[4/5] min-w-0">
-              <MediaPreviewTile item={item} idx={idx} onOpen={() => open(item)} />
+          {visibleRest.map((m, idx) => (
+            <li key={m.id} className="aspect-[4/5] min-w-0">
+              <BentoTile item={m} idx={idx} collection={collection} />
             </li>
           ))}
           {hasOverflow && (
             <li className="aspect-[4/5] min-w-0">
-              <Link to="/campaign/$collection" params={{ collection }} aria-label={`${t('common.viewAll')} (${all.length})`} className={cx(tileCls, 'bg-stone-900')}>
-                {overflowPreview && <FadeImg src={overflowPreview.poster_url || overflowPreview.url} alt="" loading="lazy" className="size-full scale-105 object-cover object-[50%_20%] opacity-60 blur-[1px] transition-transform duration-300 group-hover:scale-110" />}
-                <span className="absolute inset-0 flex flex-col items-center justify-center gap-0.5 bg-black/45 px-2 text-center text-snow transition-colors group-hover:bg-black/55">
-                  <span className="text-2xl font-semibold tabular-nums">+{overflowCount}</span>
-                  <span className="text-xs font-medium text-white/90">{t('common.viewAll')}</span>
-                </span>
-              </Link>
+              <OverflowTile collection={collection} preview={overflowPreview} count={overflowCount} />
             </li>
           )}
         </ul>
       )}
-
-      <MediaLightbox items={all} index={active} onIndex={setActive} collection={collection} />
     </section>
   )
 }
 
-function MediaPreviewTile({ item, idx, onOpen }: { item: CollectionMediaItem; idx: number; onOpen: () => void }) {
+function BentoTile({ item, idx, collection }: { item: CollectionMediaItem; idx: number; collection: string }) {
   const { t } = useTranslation()
-  const isVideo = item.kind !== 'still'
-  const dur = formatDuration(item.duration_seconds)
-  const fallbackLabel = item.kind === 'still' ? `${t('portal.media.stills')} ${idx + 1}` : item.kind === 'reel' ? `${t('portal.media.reels')} ${idx + 1}` : t('portal.media.film')
+  const isVideo = item.kind === 'film' || item.kind === 'reel'
+  const dur = isVideo ? formatDuration(item.duration_seconds) : null
+  const label = item.title || (item.kind === 'reel' ? `${t('portal.media.reels')} ${idx + 1}` : item.kind === 'film' ? t('portal.media.film') : `${t('portal.media.stills')} ${idx + 1}`)
   return (
-    <button type="button" aria-label={item.title || fallbackLabel} onClick={onOpen} className={cx(tileCls, isVideo ? 'bg-stone-900 shadow-xs' : 'bg-stone-100')}>
+    <Link
+      to="/campaign/$collection"
+      params={{ collection }}
+      search={isVideo ? { play: item.id } : undefined}
+      aria-label={label}
+      className={cx(tileCls, isVideo ? 'bg-stone-900' : 'bg-stone-100')}
+    >
       {item.poster_url || !isVideo ? (
         <FadeImg src={item.poster_url || item.url} alt="" loading="lazy" className={zoomCls} />
       ) : (
         <video src={item.url} muted playsInline preload="metadata" className="size-full object-cover" />
       )}
-      {isVideo && <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/65 to-transparent" />}
       {isVideo && (
-        <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-medium text-white backdrop-blur-xs tabular-nums">
-          <IconVideo size={11} />
-          {dur ?? t('portal.media.play')}
-        </span>
+        <>
+          <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/70 to-transparent" />
+          <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-black/65 px-2 py-0.5 text-[11px] font-medium text-white backdrop-blur-xs tabular-nums">
+            <IconVideo size={11} />
+            {dur ?? t('portal.media.play')}
+          </span>
+        </>
       )}
-    </button>
+    </Link>
   )
 }
 
-/** Lightbox for a single campaign item with arrow keys, thumbnail strip, and download. */
-export function MediaLightbox({
-  items,
-  index,
-  onIndex,
-  collection,
-}: {
-  items: CollectionMediaItem[]
-  index: number | null
-  onIndex: (i: number | null) => void
-  /** When opened from the catalog preview, offers a link to the dedicated campaign page. */
-  collection?: string
-}) {
+function OverflowTile({ collection, preview, count }: { collection: string; preview: CollectionMediaItem | null; count: number }) {
   const { t } = useTranslation()
-  const item = index === null ? null : items[index]
-  const n = items.length
-  const go = (step: number) => index !== null && onIndex((index + step + n) % n)
+  return (
+    <Link
+      to="/campaign/$collection"
+      params={{ collection }}
+      aria-label={`${t('common.viewAll')} (+${count})`}
+      className={cx(tileCls, 'bg-stone-900')}
+    >
+      {preview && (preview.poster_url || preview.kind === 'still') && (
+        <FadeImg src={preview.poster_url || preview.url} alt="" loading="lazy" className="size-full scale-105 object-cover object-[50%_20%] brightness-60 transition-transform duration-300 group-hover:scale-110 motion-reduce:group-hover:scale-105" />
+      )}
+      <span aria-hidden="true" className="absolute inset-0 bg-black/45 backdrop-blur-[2px] transition-colors duration-200 group-hover:bg-black/55" />
+      <span className="absolute inset-0 flex flex-col items-center justify-center gap-0.5 px-2 text-center text-white">
+        <span className="text-xl font-semibold leading-none tabular-nums">+{count}</span>
+        <span className="text-xs font-medium text-white/90">{t('common.viewAll')}</span>
+      </span>
+    </Link>
+  )
+}
+
+export function MediaLightbox({ items, index, onIndex }: { items: CollectionMediaItem[]; index: number | null; onIndex: (i: number | null) => void }) {
+  const { t } = useTranslation()
+  const item = index !== null ? items[index] : null
+  const prev = () => index !== null && index > 0 && onIndex(index - 1)
+  const next = () => index !== null && index < items.length - 1 && onIndex(index + 1)
 
   useEffect(() => {
     if (index === null) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLVideoElement) return
-      if (e.key === 'ArrowRight') onIndex((index + 1) % n)
-      else if (e.key === 'ArrowLeft') onIndex((index - 1 + n) % n)
+      if (e.key === 'ArrowLeft' && index > 0) onIndex(index - 1)
+      if (e.key === 'ArrowRight' && index < items.length - 1) onIndex(index + 1)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [index, n, onIndex])
+  }, [index, items.length, onIndex])
 
-  const arrowCls =
-    'absolute top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-white/90 text-stone-800 shadow-sm hover:bg-white focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none'
   return (
-    <Dialog
-      open={!!item}
-      onClose={() => onIndex(null)}
-      size="xl"
-      title={
-        <>
-          {item?.title || (item?.kind === 'still' ? t('portal.media.stills') : item?.kind === 'reel' ? t('portal.media.reels') : t('portal.media.film'))}
-          <span className="ml-2 text-sm font-normal text-stone-500 tabular-nums">
-            {(index ?? 0) + 1} / {n}
-          </span>
-        </>
-      }
-      footer={
-        collection || item?.download_url ? (
-          <>
-            {collection && (
-              <Link to="/campaign/$collection" params={{ collection }} onClick={() => onIndex(null)} className={buttonClass('secondary')}>
-                <IconGrid size={16} />
-                {t('common.viewAll')}
-              </Link>
-            )}
-            {item?.download_url && (
-              <a href={item.download_url} download className={buttonClass('primary')}>
-                <IconDownload size={16} />
-                {t('portal.jobs.download')}
-              </a>
-            )}
-          </>
-        ) : undefined
-      }
-    >
+    <Dialog open={!!item} onClose={() => onIndex(null)} title={item?.title || t('portal.media.campaign')} size="xl" hideTitle>
       {item && (
-        <div className="space-y-4 p-4 @[40rem]:p-5">
-          <div className="relative grid place-items-center rounded-control bg-stone-100">
+        <div className="flex flex-col bg-stone-950 text-white">
+          <div className="relative flex min-h-[60dvh] max-h-[78dvh] items-center justify-center p-4">
             {item.kind === 'still' ? (
-              <img src={item.url} alt={item.title || ''} className="max-h-[68dvh] w-full rounded-control object-contain" />
+              <img src={item.url} alt={item.title || ''} className="max-h-[74dvh] max-w-full rounded-[var(--radius-image)] object-contain" />
             ) : (
-              <video key={item.id} src={item.url} poster={item.poster_url ?? undefined} controls autoPlay playsInline className="max-h-[68dvh] w-full rounded-control bg-black">
+              <video key={item.id} src={item.url} poster={item.poster_url ?? undefined} controls autoPlay playsInline className="max-h-[74dvh] max-w-full rounded-[var(--radius-image)] bg-black">
                 <track kind="captions" />
               </video>
             )}
-            {n > 1 && (
-              <>
-                <button type="button" className={cx(arrowCls, 'left-3')} onClick={() => go(-1)} aria-label={t('portal.product.previousImage')}>
-                  <IconChevronLeft />
-                </button>
-                <button type="button" className={cx(arrowCls, 'right-3')} onClick={() => go(1)} aria-label={t('portal.product.nextImage')}>
-                  <IconChevronLeft className="rotate-180" />
-                </button>
-              </>
+            {index !== null && index > 0 && (
+              <button
+                type="button"
+                aria-label={t('portal.product.previousImage')}
+                onClick={prev}
+                className="absolute top-1/2 left-3 inline-flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-xs transition-colors hover:bg-black/80"
+              >
+                <IconChevronLeft size={20} />
+              </button>
+            )}
+            {index !== null && index < items.length - 1 && (
+              <button
+                type="button"
+                aria-label={t('portal.product.nextImage')}
+                onClick={next}
+                className="absolute top-1/2 right-3 inline-flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-xs transition-colors hover:bg-black/80"
+              >
+                <IconChevronLeft size={20} className="rotate-180" />
+              </button>
             )}
           </div>
-          {n > 1 && (
-            <ul className="grid grid-cols-5 gap-2 @[40rem]:grid-cols-8 @5xl:grid-cols-10">
-              {items.map((m, i) => (
-                <li key={m.id}>
-                  <button
-                    type="button"
-                    onClick={() => onIndex(i)}
-                    aria-label={m.title || `${m.kind === 'still' ? t('portal.media.stills') : m.kind === 'reel' ? t('portal.media.reels') : t('portal.media.film')} ${i + 1}`}
-                    aria-current={i === index || undefined}
-                    className={cx(
-                      'relative block aspect-square w-full overflow-hidden rounded-md bg-stone-100 ring-offset-2 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none',
-                      i === index ? 'ring-2 ring-stone-900' : 'opacity-80 hover:opacity-100',
-                    )}
-                  >
-                    {m.poster_url || m.kind === 'still' ? (
-                      <FadeImg src={m.poster_url || m.url} alt="" loading="lazy" className="size-full object-cover" />
-                    ) : (
-                      <span className="grid size-full place-items-center bg-stone-900 text-white">
-                        <IconVideo size={16} />
-                      </span>
-                    )}
-                    {m.kind !== 'still' && (
-                      <span aria-hidden="true" className="absolute bottom-1 left-1 rounded-full bg-black/60 p-0.5 text-white">
-                        <IconVideo size={10} />
-                      </span>
-                    )}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 px-5 py-3 text-sm">
+            <div className="min-w-0">
+              <p className="truncate font-medium">{item.title || t('portal.media.campaign')}</p>
+              <p className="text-xs text-white/65 tabular-nums">
+                {(index ?? 0) + 1} / {items.length}
+              </p>
+            </div>
+            {item.download_url && (
+              <a href={item.download_url} download className={cx(buttonClass('secondary', 'sm'), 'border-white/25 bg-white/10 text-white hover:bg-white/20')}>
+                <IconDownload size={15} />
+                {t('portal.jobs.download')}
+              </a>
+            )}
+          </div>
         </div>
       )}
     </Dialog>

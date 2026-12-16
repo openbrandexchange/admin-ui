@@ -64,7 +64,7 @@ function renderJoinRoute(initialPath: string) {
 }
 
 describe('CollectionMediaSection', () => {
-  it('renders campaign film, reels, and stills and opens the theater dialog', async () => {
+  it('renders campaign film, reels, and stills and navigates straight to the campaign page playing the clicked video inline', async () => {
     const user = userEvent.setup()
     server.use(
       http.get('/admin/api/portal/collections/:collection/media', ({ params }) => {
@@ -103,18 +103,21 @@ describe('CollectionMediaSection', () => {
       }),
     )
 
-    renderCollectionMedia('SS27 Drop 1')
+    const { router } = renderCollectionMedia('SS27 Drop 1')
 
     expect(await screen.findByText('SS27 Campaign Film')).toBeInTheDocument()
     expect(screen.getByText('0:28')).toBeInTheDocument()
     expect(screen.getByText('0:13')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'SS27 Reel 1' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Lookbook 1' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'SS27 Reel 1' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Lookbook 1' })).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: /play/i }))
-    expect(await screen.findByRole('dialog')).toBeInTheDocument()
-    const video = document.querySelector('dialog video, [role="dialog"] video')
-    expect(video).toHaveAttribute('src', '/media/film.mp4')
+    // Clicking the reel navigates to the dedicated campaign page and starts playing it inline (no popup dialog).
+    await user.click(screen.getByRole('link', { name: 'SS27 Reel 1' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(await screen.findByRole('heading', { name: 'SS27 Drop 1', level: 1 })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/campaign/SS27 Drop 1')
+    const video = document.querySelector('video[controls]')
+    expect(video).toHaveAttribute('src', '/media/reel1.mp4')
   })
 
   it('counts the campaign, links the campaign zip and navigates to the dedicated campaign page on View all', async () => {
@@ -131,9 +134,9 @@ describe('CollectionMediaSection', () => {
     expect(await screen.findByRole('heading', { name: 'Campaign 9 images · 1 film · 3 reels' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Download campaign' }).getAttribute('href')).toMatch(/\/admin\/api\/portal\/collections\/SS27%20Drop%201\/media\/zip$/)
     // Desktop default 4×2 bento beside the film = 8 slots: 3 reels + 4 stills + "+5" link tile.
-    expect(screen.getByRole('button', { name: 'Look 4' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Look 5' })).toBeNull()
-    expect(screen.getByRole('link', { name: 'View all (13)' })).toHaveTextContent('+5')
+    expect(screen.getByRole('link', { name: 'Look 4' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Look 5' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'View all (+5)' })).toHaveTextContent('+5')
 
     // "View all" navigates to the dedicated campaign page instead of opening a modal popup.
     await user.click(screen.getByRole('link', { name: 'View all' }))
@@ -142,9 +145,11 @@ describe('CollectionMediaSection', () => {
     expect(router.state.location.pathname).toBe('/campaign/SS27 Drop 1')
     expect(screen.getByRole('button', { name: 'Look 9' })).toBeInTheDocument()
 
-    // Filter tabs on the dedicated campaign page work.
+    // Filter tabs on the dedicated campaign page work, and clicking a reel plays inline without a dialog.
     await user.click(screen.getByRole('radio', { name: 'Reels' }))
-    expect(screen.getByRole('button', { name: 'Reel 1' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Reel 1' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.querySelector('video[controls]')).toHaveAttribute('src', '/media/reel1.mp4')
     expect(screen.queryByRole('button', { name: 'Look 9' })).toBeNull()
     await user.click(screen.getByRole('radio', { name: 'All' }))
 
@@ -152,10 +157,10 @@ describe('CollectionMediaSection', () => {
     await user.click(screen.getByRole('button', { name: 'Look 9' }))
     const dialog = await screen.findByRole('dialog')
     expect(dialog).toHaveTextContent('Look 9')
-    expect(dialog).toHaveTextContent('13 / 13')
+    expect(dialog).toHaveTextContent('9 / 9')
     expect(within(dialog).getByRole('link', { name: 'Download' })).toHaveAttribute('href', '/media/still9-dl.jpg')
-    await user.keyboard('{ArrowRight}')
-    expect(dialog).toHaveTextContent('1 / 13')
+    await user.keyboard('{ArrowLeft}')
+    expect(dialog).toHaveTextContent('8 / 9')
   })
 
   it('navigates to the dedicated campaign page from the "+N" tile', async () => {
@@ -166,7 +171,7 @@ describe('CollectionMediaSection', () => {
       ),
     )
     const { router } = renderCollectionMedia('SS27 Drop 1')
-    await user.click(await screen.findByRole('link', { name: 'View all (10)' }))
+    await user.click(await screen.findByRole('link', { name: /View all \(\+\d+\)/ }))
     expect(await screen.findByRole('heading', { name: 'SS27 Drop 1', level: 1 })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/campaign/SS27 Drop 1')
     expect(screen.getByRole('button', { name: 'Look 10' })).toBeInTheDocument()

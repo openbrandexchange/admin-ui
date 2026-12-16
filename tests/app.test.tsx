@@ -142,8 +142,9 @@ describe('first-run wizard', () => {
 describe('retailer portal', () => {
   it('lists the visible catalog and filters by product type', async () => {
     const r = await loginAs('retailer')
-    const grid = await screen.findByRole('list', { name: /articles/i })
-    expect(within(grid).getAllByRole('listitem')).toHaveLength(11)
+    await screen.findByRole('list', { name: /articles/i })
+    expect(await screen.findByText(/^11 articles$/i)).toBeInTheDocument()
+    await r.user.click(await screen.findByRole('button', { name: /^product type/i }))
     await r.user.click(within(await screen.findByRole('group', { name: /product type/i })).getByRole('checkbox', { name: /jeans/i }))
     await waitFor(() => expect(within(screen.getByRole('list', { name: /articles/i })).getAllByRole('listitem')).toHaveLength(1))
     expect(r.router.state.location.search).toMatchObject({ item_type: ['jeans'] })
@@ -152,13 +153,14 @@ describe('retailer portal', () => {
   it('filters on two material claims at once and downloads exactly that filter', async () => {
     const r = await loginAs('retailer')
     await screen.findByRole('list', { name: /articles/i })
+    await r.user.click(await screen.findByRole('button', { name: /^sustainability/i }))
     const claims = await screen.findByRole('group', { name: /^sustainability$/i })
     // Names from the node's vocabulary, with counts.
     expect(within(claims).getByRole('checkbox', { name: /^post-consumer/i })).toBeInTheDocument()
     await r.user.click(within(claims).getByRole('checkbox', { name: /^organic/i }))
-    await waitFor(() => expect(within(screen.getByRole('list', { name: /articles/i })).getAllByRole('listitem')).toHaveLength(1))
+    await waitFor(() => expect(screen.getByText(/^1 article$/i)).toBeInTheDocument())
     await r.user.click(within(screen.getByRole('group', { name: /^sustainability$/i })).getByRole('checkbox', { name: /^post-consumer/i }))
-    await waitFor(() => expect(within(screen.getByRole('list', { name: /articles/i })).getAllByRole('listitem')).toHaveLength(2))
+    await waitFor(() => expect(screen.getByText(/^2 articles$/i)).toBeInTheDocument())
     const grid = screen.getByRole('list', { name: /articles/i })
     expect(within(grid).getAllByRole('link', { name: /MN-1003|MN-1009/ }).length).toBeGreaterThanOrEqual(2)
     expect(r.router.state.location.search).toMatchObject({ qualifier: ['organic', 'post_consumer'] })
@@ -184,8 +186,8 @@ describe('retailer portal', () => {
       http.get('*/admin/api/portal/facets', () => HttpResponse.json({ brands: [], item_types: [{ value: 'jeans', count: 1 }], colors: [], seasons: [], collections: [], target_groups: [] })),
     )
     await loginAs('retailer')
-    await screen.findByRole('group', { name: /product type/i })
-    expect(screen.queryByRole('group', { name: /^sustainability$/i })).toBeNull()
+    await screen.findByRole('button', { name: /^product type/i })
+    expect(screen.queryByRole('button', { name: /^sustainability/i })).toBeNull()
   })
 
   it('only shows what the retailer’s grant allows', async () => {
@@ -200,7 +202,7 @@ describe('retailer portal', () => {
   it('selects articles optimistically and keeps the selection on the server', async () => {
     const r = await loginAs('retailer')
     await screen.findByRole('list', { name: /articles/i })
-    await r.user.click(screen.getByRole('checkbox', { name: /select mn-1001/i }))
+    await r.user.click(screen.getAllByRole('checkbox', { name: /select mn-1001/i })[0])
     expect(await screen.findByRole('link', { name: /1 article selected/i })).toBeInTheDocument()
     await waitFor(() => expect(db().selections.usr_buyer).toHaveLength(1))
     await r.user.click(screen.getByRole('link', { name: /1 article selected/i }))

@@ -1,9 +1,11 @@
 // Collection showcase cards, season switcher and compact drop rail for the retailer catalog.
 import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import type { FacetValue } from '../../api/types'
 import { MAX_RAIL_COLLECTIONS, groupCollectionsBySeason, pickActiveSeason } from '../../lib/collections'
 import { formatNumber } from '../../lib/format'
+import { collectionMediaQuery, facetsQuery, portalProductsQuery, toPortalFilter } from '../../queries/portal'
 import type { CatalogSearch } from '../../router'
 import { cx } from '../../ui/controls'
 import { Dialog } from '../../ui/feedback'
@@ -94,9 +96,17 @@ export function CollectionRail({
   onChange: (next: CatalogSearch) => void
 }) {
   const { t, i18n } = useTranslation()
+  const qc = useQueryClient()
   const label = useFacetLabel()
   const [seasonPick, setSeasonPick] = useState<{ forCollection: string | undefined; season: string } | null>(null)
   const [pickerOpen, setPickerOpen] = useState(false)
+
+  const warmCollection = (value: string | undefined) => {
+    const nextFilter = toPortalFilter({ ...search, collection: value ? [value] : undefined })
+    void qc.prefetchInfiniteQuery(portalProductsQuery(nextFilter))
+    void qc.prefetchQuery(facetsQuery(nextFilter))
+    if (value) void qc.prefetchQuery(collectionMediaQuery(value))
+  }
 
   if (loading && !collections) {
     return (
@@ -156,6 +166,8 @@ export function CollectionRail({
         <button
           type="button"
           aria-pressed={!activeCollection}
+          onPointerEnter={() => warmCollection(undefined)}
+          onFocus={() => warmCollection(undefined)}
           onClick={() => selectCollection(undefined)}
           className={cx(
             'inline-flex h-9 shrink-0 items-center rounded-full border px-3.5 text-xs font-medium shadow-xs transition-[color,background-color,border-color,scale] duration-150 active:scale-[0.96]',
@@ -173,6 +185,8 @@ export function CollectionRail({
               key={c.value}
               type="button"
               aria-pressed={on}
+              onPointerEnter={() => warmCollection(on ? undefined : c.value)}
+              onFocus={() => warmCollection(on ? undefined : c.value)}
               onClick={() => selectCollection(on ? undefined : c.value)}
               className={cx(
                 'inline-flex h-9 max-w-60 shrink-0 items-center gap-2 rounded-full border pr-3 text-xs font-medium shadow-xs transition-[color,background-color,border-color,scale] duration-150 active:scale-[0.96]',

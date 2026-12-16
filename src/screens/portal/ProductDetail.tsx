@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Link, useParams } from '@tanstack/react-router'
+import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import type { Asset, ProductDetail } from '../../api/types'
 import { countryName, formatDate } from '../../lib/format'
@@ -20,6 +20,7 @@ import { DownloadButton, VariantHelp, VariantPicker, useVariant } from './Downlo
 
 export function PortalProductScreen() {
   const { id } = useParams({ from: '/portal/products/$id' })
+  const { color: initialColor } = useSearch({ from: '/portal/products/$id' })
   const product = useQuery(portalProductQuery(id))
   if (product.isError)
     return (
@@ -31,8 +32,8 @@ export function PortalProductScreen() {
   return (
     <div className={cx(DETAIL_COLUMN, 'space-y-5')}>
       <BackLink />
-      {/* `key`: another article starts with its own first colour and image. */}
-      {product.isPending ? <ProductSkeleton /> : <Product key={product.data.id} product={product.data} />}
+      {/* `key`: another article or chosen colour starts with its own colour and image. */}
+      {product.isPending ? <ProductSkeleton /> : <Product key={`${product.data.id}:${initialColor ?? ''}`} product={product.data} initialColor={initialColor} />}
     </div>
   )
 }
@@ -80,16 +81,19 @@ function BackLink() {
   )
 }
 
-function Product({ product }: { product: ProductDetail }) {
+function Product({ product, initialColor }: { product: ProductDetail; initialColor?: string }) {
   const { t, i18n } = useTranslation()
+  const navigate = useNavigate()
   const lang = i18n.language
   const viewer = useViewer()
   const selection = useSelection()
   const setSelection = useSetSelection()
   const [variant] = useVariant()
   const groups = byColour(product.assets)
-  const colourCodes = [...groups.keys()]
-  const [colour, setColour] = useState(colourCodes[0] ?? '')
+  // Include variant colours that have no photos yet so navigating to them preserves the chosen colour.
+  const variantCodes = [...new Set(product.variants.map((v) => v.color.code).filter(Boolean))]
+  const colourCodes = [...new Set([...groups.keys(), ...variantCodes])]
+  const [colour, setColour] = useState(() => (initialColor && colourCodes.includes(initialColor) ? initialColor : (colourCodes[0] ?? '')))
   const images = groups.get(colour) ?? []
   const [active, setActive] = useState(0)
   const current = images[Math.min(active, Math.max(0, images.length - 1))]
@@ -101,8 +105,10 @@ function Product({ product }: { product: ProductDetail }) {
   }
   // The brand's own colour per colour code, when the node sends it (color.hex).
   const colourHex = (code: string) => swatchHex(product.variants.find((x) => x.color.code === code)?.color.hex)
-  // Real swatches when every colour has one; else the colours' own images, as before.
-  const swatches = colourCodes.every((c) => colourHex(c))
+  // Real swatches when every colour has a distinct hex; when two variants share the same hex
+  // (e.g. two off-white stripe combinations), show the colours' own photos so they stay distinct.
+  const hexes = colourCodes.map(colourHex)
+  const swatches = hexes.every(Boolean) && new Set(hexes).size === hexes.length
   const anyStrip = [...groups.values()].some((g) => g.length > 1)
 
   return (
@@ -144,6 +150,7 @@ function Product({ product }: { product: ProductDetail }) {
                 const pick = () => {
                   setColour(c)
                   setActive(0)
+                  void navigate({ to: '/products/$id', params: { id: product.id }, search: c ? { color: c } : {}, replace: true, resetScroll: false })
                 }
                 if (swatches && hex)
                   return (
