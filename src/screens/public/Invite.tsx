@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { api, req } from '../../api/client'
 import { passwordProblem } from '../../lib/validate'
 import { useBranding, useSessionSetter } from '../../queries/session'
-import { Button, Loading, TextField } from '../../ui/controls'
+import { Button, Loading, TextField, buttonClass, cx } from '../../ui/controls'
 import { ErrorNote, Notice } from '../../ui/feedback'
 import { NewPasswordFields } from './Password'
 import { PublicCard } from './PublicCard'
@@ -53,16 +53,22 @@ export function InviteScreen() {
     return (
       <PublicCard title={t('invite.invalidTitle')}>
         <Notice tone="warn">{t('invite.invalid')}</Notice>
-        <p className="text-sm">
-          <Link to="/login" className="underline underline-offset-2">
-            {t('password.backToLogin')}
+        <div className="space-y-3">
+          <Link to="/login" className={cx(buttonClass('primary'), 'w-full')}>
+            {t('login.submit')}
           </Link>
-        </p>
+          <p className="text-center text-sm">
+            <Link to="/forgot-password" className="text-stone-600 underline underline-offset-2 hover:text-stone-900">
+              {t('login.forgot')}
+            </Link>
+          </p>
+        </div>
       </PublicCard>
     )
 
   const inv = invite.data
   const displayName = name ?? inv.name ?? ''
+  const hasPrefilledName = !!inv.name?.trim()
   return (
     <PublicCard
       title={t('invite.title')}
@@ -78,13 +84,25 @@ export function InviteScreen() {
         }}
       >
         <TextField label={t('fields.email')} value={inv.email} readOnly disabled />
-        <TextField label={t('fields.yourName')} value={displayName} onChange={(e) => setName(e.target.value)} autoComplete="name" error={touched && !displayName.trim() ? t('validate.required') : null} />
-        <NewPasswordFields password={password} setPassword={setPassword} confirm={confirm} setConfirm={setConfirm} touched={touched} />
+        <TextField
+          label={t('fields.yourName')}
+          value={displayName}
+          onChange={(e) => setName(e.target.value)}
+          autoComplete="name"
+          autoFocus={!hasPrefilledName}
+          error={touched && !displayName.trim() ? t('validate.required') : null}
+        />
+        <NewPasswordFields password={password} setPassword={setPassword} confirm={confirm} setConfirm={setConfirm} touched={touched} autoFocus={hasPrefilledName} />
         <ErrorNote error={accept.error} />
         <Button type="submit" variant="primary" className="w-full" loading={accept.isPending}>
           {t('invite.submit')}
         </Button>
       </form>
+      <p className="text-center text-sm">
+        <Link to="/login" className="text-stone-600 underline underline-offset-2 hover:text-stone-900">
+          {t('password.backToLogin')}
+        </Link>
+      </p>
     </PublicCard>
   )
 }
