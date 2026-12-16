@@ -62,6 +62,7 @@ export function DownloadButton({
   children,
   variant = 'secondary',
   size = 'md',
+  className,
   fallbackName,
   run,
 }: {
@@ -70,6 +71,7 @@ export function DownloadButton({
   children: ReactNode
   variant?: 'primary' | 'secondary' | 'ghost'
   size?: 'sm' | 'md'
+  className?: string
   fallbackName: string
   /** Instead of saving the file as it comes: e.g. turn the CSV into a workbook first. */
   run?: () => Promise<unknown>
@@ -77,7 +79,7 @@ export function DownloadButton({
   const dl = useMutation({ mutationFn: run ?? (() => downloadFile(path, query, fallbackName)) })
   return (
     <span className="inline-flex flex-col gap-1">
-      <Button variant={variant} size={size} loading={dl.isPending} onClick={() => dl.mutate()}>
+      <Button variant={variant} size={size} className={className} loading={dl.isPending} onClick={() => dl.mutate()}>
         <IconDownload size={16} />
         {children}
       </Button>
@@ -90,16 +92,16 @@ export function DownloadButton({
  * Article data as CSV and as Excel (the same columns as the CSV and the import template);
  * hidden when the brand switched article data export off.
  */
-export function CsvButton({ path, query, children, size = 'md' }: { path: string; query?: Record<string, unknown>; children: ReactNode; size?: 'sm' | 'md' }) {
+export function CsvButton({ path, query, children, size = 'md', className }: { path: string; query?: Record<string, unknown>; children: ReactNode; size?: 'sm' | 'md'; className?: string }) {
   const { t, i18n } = useTranslation()
   const viewer = useViewer()
   if (!viewer.data?.permissions.article_data_export) return null
   return (
     <>
-      <DownloadButton size={size} path={path} query={{ ...query, delimiter: csvDelimiter(i18n.language) }} fallbackName="products.csv">
+      <DownloadButton size={size} className={className} path={path} query={{ ...query, delimiter: csvDelimiter(i18n.language) }} fallbackName="products.csv">
         {children}
       </DownloadButton>
-      <DownloadButton size={size} path={path} fallbackName="products.xlsx" run={() => downloadExcel(path, query)}>
+      <DownloadButton size={size} className={className} path={path} fallbackName="products.xlsx" run={() => downloadExcel(path, query)}>
         {t('portal.excel')}
       </DownloadButton>
     </>

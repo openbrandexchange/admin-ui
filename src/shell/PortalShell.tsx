@@ -151,12 +151,12 @@ export function PortalShell() {
                 <LanguageSwitcher />
               </div>
               <div className="hidden @5xl:block">
-                <button type="button" className={buttonClass('ghost', 'sm')} onClick={doLogout} title={t('common.logout')}>
+                <button type="button" className={cx(buttonClass('ghost', 'sm'), '-mr-2.5')} onClick={doLogout} title={t('common.logout')}>
                   <IconLogout size={16} />
                   <span className="sr-only @7xl:not-sr-only">{t('common.logout')}</span>
                 </button>
               </div>
-              <button type="button" className={cx(buttonClass('ghost', 'sm'), 'relative size-10 @5xl:hidden')} aria-expanded={menu} aria-controls="portal-menu" onClick={() => setMenu(!menu)}>
+              <button type="button" className={cx(buttonClass('ghost', 'sm'), 'relative -mr-2 size-10 @5xl:hidden')} aria-expanded={menu} aria-controls="portal-menu" onClick={() => setMenu(!menu)}>
                 {menu ? <IconX /> : <IconMenu />}
                 <span className="sr-only">{t('common.menu')}</span>
                 {!menu && count > 0 && <span className="absolute translate-x-2.5 -translate-y-2.5 size-2 rounded-full bg-accent" aria-hidden="true" />}

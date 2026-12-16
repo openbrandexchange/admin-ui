@@ -72,12 +72,12 @@ test('choosing a filter keeps the reader’s place and the grid where it is', as
   const list = page.getByRole('list', { name: 'Articles' })
   await expect(list.getByRole('listitem')).toHaveCount(11)
   const before = await top(page, 'Articles')
-  await page.evaluate(() => window.scrollTo(0, 240))
+  await page.evaluate(() => window.scrollTo(0, 160))
   await page.getByRole('group', { name: 'Colour', exact: true }).getByRole('checkbox', { name: /Black/ }).check()
   await expect(page.getByRole('list', { name: 'Chosen filters' }).getByRole('button', { name: /Black/ })).toBeVisible()
   await expect(list.getByRole('listitem')).toHaveCount(4)
   // The page did not go back to the top, and the chips did not push the grid down.
-  expect(await page.evaluate(() => window.scrollY)).toBe(240)
+  expect(await page.evaluate(() => window.scrollY)).toBe(160)
   expect(await top(page, 'Articles')).toBe(before)
   // Typing in the search box narrows the list in place too.
   await page.getByRole('searchbox').fill('tee')

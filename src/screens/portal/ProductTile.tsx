@@ -15,13 +15,13 @@ import { productImageClass } from './ProductImage'
 
 /**
  * Grid columns per density, by the width of the portal (container queries, so the Appearance
- * preview's phone frame lays out as a phone). Tuned to the portal's page column: beside the
- * filter rail a tile is never narrower than about 10 rem (small), 13 rem (medium), 17 rem (large).
+ * preview's phone frame lays out as a phone). Scales smoothly across full-width desktop and
+ * ultrawide screens so tiles keep comfortable fashion-editorial proportions at every width.
  */
 export const GRID: Record<Density, string> = {
-  compact: 'grid-cols-3 gap-x-3 gap-y-6 @3xl:grid-cols-4 @7xl:grid-cols-5',
-  comfortable: 'grid-cols-2 gap-x-4 gap-y-8 @3xl:grid-cols-3 @7xl:grid-cols-4',
-  editorial: 'grid-cols-1 gap-x-6 gap-y-10 @[30rem]:grid-cols-2 @7xl:grid-cols-3',
+  compact: 'grid-cols-3 gap-x-3 gap-y-6 @3xl:grid-cols-4 @6xl:grid-cols-5 @[96rem]:grid-cols-6 @[120rem]:grid-cols-7 @[144rem]:grid-cols-8',
+  comfortable: 'grid-cols-2 gap-x-4 gap-y-8 @3xl:grid-cols-3 @6xl:grid-cols-4 @[96rem]:grid-cols-5 @[124rem]:grid-cols-6',
+  editorial: 'grid-cols-1 gap-x-6 gap-y-10 @[30rem]:grid-cols-2 @6xl:grid-cols-3 @[104rem]:grid-cols-4',
 }
 
 const titleLine = (density: Density) => (density === 'compact' ? 'h-4' : density === 'editorial' ? 'h-7' : 'h-5')

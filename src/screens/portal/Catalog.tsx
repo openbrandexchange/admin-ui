@@ -9,7 +9,7 @@ import { usePref, sinceDays } from '../../lib/prefs'
 import type { Density } from '../../lib/theme'
 import { cleanFilter, facetsQuery, fetchAllProductIds, portalProductsQuery, useSelection, useSetSelection, useViewer } from '../../queries/portal'
 import { catalogSearch, type CatalogSearch } from '../../router'
-import { BELOW_HEADER, PAGE_TITLE } from '../../shell/layout'
+import { BELOW_HEADER } from '../../shell/layout'
 import { Button, Segmented, cx } from '../../ui/controls'
 import { Dialog, EmptyState, ErrorNote, LoadMore, Notice } from '../../ui/feedback'
 import { IconDownload, IconSearch, IconX } from '../../ui/icons'
@@ -112,25 +112,25 @@ export function CatalogScreen() {
   const panel = <FilterPanel facets={facets.data} search={search} onChange={update} />
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-        <h1 className={PAGE_TITLE}>{t('portal.catalog.title')}</h1>
-        <div className="flex flex-wrap items-center gap-2 tabular-nums">
-          <Button size="sm" onClick={() => selectAll.mutate()} loading={selectAll.isPending} disabled={!total}>
+    <div className="space-y-4">
+      <h1 className="sr-only">{t('portal.catalog.title')}</h1>
+
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
+        <CollectionRail collections={allFacets.data?.collections ?? facets.data?.collections} loading={allFacets.isPending && facets.isPending} search={search} onChange={update} />
+        <div className="flex flex-wrap items-center gap-2 tabular-nums @5xl:ml-auto">
+          <Button size="sm" className="h-9 px-3" onClick={() => selectAll.mutate()} loading={selectAll.isPending} disabled={!total}>
             {t('portal.catalog.selectAll', { count: Math.min(total, max) })}
           </Button>
-          <Button size="sm" onClick={() => setZipOpen(true)} disabled={!total}>
+          <Button size="sm" className="h-9 px-3" onClick={() => setZipOpen(true)} disabled={!total}>
             <IconDownload size={16} />
             {t('portal.catalog.downloadAll')}
           </Button>
           {/* The whole filter, collection included: Excel with Drop 1 chosen holds Drop 1 only. */}
-          <CsvButton size="sm" path="/admin/api/portal/products/data.csv" query={cleanFilter(filter)}>
+          <CsvButton size="sm" className="h-9 px-3" path="/admin/api/portal/products/data.csv" query={cleanFilter(filter)}>
             {t('portal.catalog.csv')}
           </CsvButton>
         </div>
       </div>
-
-      <CollectionRail collections={allFacets.data?.collections ?? facets.data?.collections} loading={allFacets.isPending && facets.isPending} search={search} onChange={update} />
 
       {search.collection?.length === 1 && (
         <Suspense fallback={null}>
@@ -166,7 +166,7 @@ export function CatalogScreen() {
         />
       </div>
 
-      <div className="grid gap-8 pt-1 @5xl:grid-cols-[14rem_minmax(0,1fr)] @7xl:gap-10">
+      <div className="grid gap-8 pt-1 @5xl:grid-cols-[14.5rem_minmax(0,1fr)] @7xl:gap-10">
         {/* Wide screens: the filters stay in view while the grid scrolls. */}
         <aside id="filters" tabIndex={-1} className={cx('hidden outline-none @5xl:sticky @5xl:block @5xl:max-h-[calc(100dvh-6.75rem)] @5xl:self-start @5xl:overflow-y-auto @5xl:pr-2', BELOW_HEADER)} aria-label={t('portal.filters.title')}>
           {panel}

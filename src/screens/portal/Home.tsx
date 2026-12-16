@@ -250,7 +250,7 @@ function useBlockProducts(block: ProductsBlock): { items: PortalProductSummary[]
   return { items: items.slice(0, max), pending: list.isPending }
 }
 
-const ROW = 'flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 scrollbar-none @3xl:grid @3xl:grid-cols-3 @3xl:overflow-visible @7xl:grid-cols-4'
+const ROW = 'flex snap-x snap-mandatory gap-4 overflow-x-auto pb-2 scrollbar-none @3xl:grid @3xl:grid-cols-3 @3xl:overflow-visible @6xl:grid-cols-4 @[96rem]:grid-cols-5 @[124rem]:grid-cols-6'
 const ROW_ITEM = 'w-[68%] shrink-0 snap-start @[30rem]:w-[44%] @3xl:w-auto'
 
 function Products({ block, text, first }: { block: ProductsBlock; text: T; first: boolean }) {

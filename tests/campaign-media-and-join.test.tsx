@@ -7,6 +7,7 @@ import { I18nextProvider } from 'react-i18next'
 import i18next from 'i18next'
 import { http, HttpResponse } from 'msw'
 import { initI18n } from '../src/i18n'
+import { CampaignScreen } from '../src/screens/portal/Campaign'
 import { CollectionMediaSection } from '../src/screens/portal/CollectionMedia'
 import { JoinScreen } from '../src/screens/public/Join'
 import { server } from './setup'
@@ -17,17 +18,27 @@ beforeAll(async () => {
 
 afterEach(() => server.resetHandlers())
 
-function renderCollectionMedia(collection: string) {
+function renderCollectionMedia(collection: string, initialPath = '/') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  const rootRoute = createRootRoute({ component: () => <CollectionMediaSection collection={collection} /> })
-  const router = createRouter({ routeTree: rootRoute, history: createMemoryHistory({ initialEntries: ['/'] }) })
-  return render(
-    <I18nextProvider i18n={i18next}>
-      <QueryClientProvider client={qc}>
-        <RouterProvider router={router} />
-      </QueryClientProvider>
-    </I18nextProvider>,
-  )
+  const rootRoute = createRootRoute({ component: () => <Outlet /> })
+  const portalLayout = createRoute({ getParentRoute: () => rootRoute, id: 'portal', component: () => <Outlet /> })
+  const homeRoute = createRoute({ getParentRoute: () => portalLayout, path: '/', component: () => <CollectionMediaSection collection={collection} /> })
+  const catalogRoute = createRoute({ getParentRoute: () => portalLayout, path: '/catalog', component: () => <div>Catalog Page</div> })
+  const campaignRoute = createRoute({ getParentRoute: () => portalLayout, path: '/campaign/$collection', component: CampaignScreen })
+  const router = createRouter({
+    routeTree: rootRoute.addChildren([portalLayout.addChildren([homeRoute, catalogRoute, campaignRoute])]),
+    history: createMemoryHistory({ initialEntries: [initialPath] }),
+  })
+  return {
+    router,
+    ...render(
+      <I18nextProvider i18n={i18next}>
+        <QueryClientProvider client={qc}>
+          <RouterProvider router={router} />
+        </QueryClientProvider>
+      </I18nextProvider>,
+    ),
+  }
 }
 
 function renderJoinRoute(initialPath: string) {
@@ -106,28 +117,40 @@ describe('CollectionMediaSection', () => {
     expect(video).toHaveAttribute('src', '/media/film.mp4')
   })
 
-  it('counts the campaign, links the campaign zip and opens every item in the gallery', async () => {
+  it('counts the campaign, links the campaign zip and navigates to the dedicated campaign page on View all', async () => {
     const user = userEvent.setup()
     const stills = Array.from({ length: 9 }, (_, i) => ({ id: `still-${i + 1}`, kind: 'still', title: `Look ${i + 1}`, url: `/media/still${i + 1}.jpg`, download_url: `/media/still${i + 1}-dl.jpg` }))
-    const reels = Array.from({ length: 3 }, (_, i) => ({ id: `reel-${i + 1}`, kind: 'reel', title: `Reel ${i + 1}`, url: `/media/reel${i + 1}.mp4`, poster_url: `/media/reel${i + 1}.jpg` }))
+    const reels = Array.from({ length: 3 }, (_, i) => ({ id: `reel-${i + 1}`, kind: 'reel', title: `Reel ${i + 1}`, url: `/media/reel${i + 1}.mp4`, poster_url: `/media/reel${i + 1}.jpg`, download_url: `/media/reel${i + 1}-dl.mp4` }))
     server.use(
       http.get('/admin/api/portal/collections/:collection/media', () =>
-        HttpResponse.json({ items: [{ id: 'film-1', kind: 'film', title: 'The film', url: '/media/film.mp4', poster_url: '/media/film.jpg' }, ...reels, ...stills] }),
+        HttpResponse.json({ items: [{ id: 'film-1', kind: 'film', title: 'The film', url: '/media/film.mp4', poster_url: '/media/film.jpg', download_url: '/media/film-dl.mp4' }, ...reels, ...stills] }),
       ),
     )
-    renderCollectionMedia('SS27 Drop 1')
+    const { router } = renderCollectionMedia('SS27 Drop 1')
 
-    expect(await screen.findByRole('heading', { name: 'Campaign · 9 images · 1 film · 3 reels' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Campaign 9 images · 1 film · 3 reels' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Download campaign' }).getAttribute('href')).toMatch(/\/admin\/api\/portal\/collections\/SS27%20Drop%201\/media\/zip$/)
-    // The row: the film, three reels, six stills and a "+3" tile for the rest.
-    expect(screen.getByRole('button', { name: 'Look 6' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Look 7' })).toBeNull()
-    expect(screen.getByRole('button', { name: 'View all (9)' })).toHaveTextContent('+3')
+    // Desktop default 4×2 bento beside the film = 8 slots: 3 reels + 4 stills + "+5" link tile.
+    expect(screen.getByRole('button', { name: 'Look 4' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Look 5' })).toBeNull()
+    expect(screen.getByRole('link', { name: 'View all (13)' })).toHaveTextContent('+5')
 
-    await user.click(screen.getByRole('button', { name: 'View all' }))
+    // "View all" navigates to the dedicated campaign page instead of opening a modal popup.
+    await user.click(screen.getByRole('link', { name: 'View all' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(await screen.findByRole('heading', { name: 'SS27 Drop 1', level: 1 })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/campaign/SS27 Drop 1')
+    expect(screen.getByRole('button', { name: 'Look 9' })).toBeInTheDocument()
+
+    // Filter tabs on the dedicated campaign page work.
+    await user.click(screen.getByRole('radio', { name: 'Reels' }))
+    expect(screen.getByRole('button', { name: 'Reel 1' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Look 9' })).toBeNull()
+    await user.click(screen.getByRole('radio', { name: 'All' }))
+
+    // Clicking a still on the campaign page opens the full-size lightbox with keyboard navigation.
+    await user.click(screen.getByRole('button', { name: 'Look 9' }))
     const dialog = await screen.findByRole('dialog')
-    expect(dialog).toHaveTextContent('1 / 13')
-    await user.keyboard('{ArrowLeft}')
     expect(dialog).toHaveTextContent('Look 9')
     expect(dialog).toHaveTextContent('13 / 13')
     expect(within(dialog).getByRole('link', { name: 'Download' })).toHaveAttribute('href', '/media/still9-dl.jpg')
@@ -135,18 +158,34 @@ describe('CollectionMediaSection', () => {
     expect(dialog).toHaveTextContent('1 / 13')
   })
 
-  it('opens the gallery at the first hidden still from the "+N" tile', async () => {
+  it('navigates to the dedicated campaign page from the "+N" tile', async () => {
     const user = userEvent.setup()
     server.use(
       http.get('/admin/api/portal/collections/:collection/media', () =>
-        HttpResponse.json({ items: Array.from({ length: 8 }, (_, i) => ({ id: `s${i}`, kind: 'still', title: `Look ${i + 1}`, url: `/s${i}.jpg` })) }),
+        HttpResponse.json({ items: Array.from({ length: 10 }, (_, i) => ({ id: `s${i}`, kind: 'still', title: `Look ${i + 1}`, url: `/s${i}.jpg` })) }),
       ),
     )
-    renderCollectionMedia('SS27 Drop 1')
-    await user.click(await screen.findByRole('button', { name: 'View all (8)' }))
-    const dialog = await screen.findByRole('dialog')
-    expect(dialog).toHaveTextContent('Look 7')
-    expect(dialog).toHaveTextContent('7 / 8')
+    const { router } = renderCollectionMedia('SS27 Drop 1')
+    await user.click(await screen.findByRole('link', { name: 'View all (10)' }))
+    expect(await screen.findByRole('heading', { name: 'SS27 Drop 1', level: 1 })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/campaign/SS27 Drop 1')
+    expect(screen.getByRole('button', { name: 'Look 10' })).toBeInTheDocument()
+  })
+
+  it('plays the campaign film inline on the dedicated campaign page', async () => {
+    const user = userEvent.setup()
+    server.use(
+      http.get('/admin/api/portal/collections/:collection/media', () =>
+        HttpResponse.json({
+          items: [{ id: 'film-1', kind: 'film', title: 'SS27 Film', url: '/media/film.mp4', poster_url: '/media/film.jpg', download_url: '/media/film-dl.mp4', duration_seconds: 29 }],
+        }),
+      ),
+    )
+    renderCollectionMedia('SS27 Drop 1', '/campaign/SS27%20Drop%201')
+    await user.click(await screen.findByRole('button', { name: /play ss27 film/i }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    const video = document.querySelector('video')
+    expect(video).toHaveAttribute('src', '/media/film.mp4')
   })
 
   it('renders nothing when the endpoint returns 404', async () => {

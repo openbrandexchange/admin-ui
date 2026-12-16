@@ -107,9 +107,10 @@ test('a retailer filters on two claims, keeps them in the address and downloads 
   const body = (await request).postDataJSON()
   expect(body).toMatchObject({ source: 'filter', filter: { qualifier: ['organic', 'post_consumer'] } })
 
-  // Clearing the filters brings all articles back.
-  await page.keyboard.press('Escape')
-  await expect(dialog).toBeHidden()
+  // Starting the download redirects to Downloads; going back returns to the filtered catalog.
+  await expect(page).toHaveURL(/\/downloads/)
+  await page.goBack()
+  await expect(list.getByRole('listitem')).toHaveCount(2)
   await page.getByRole('button', { name: 'Clear filters' }).click()
   await expect(list.getByRole('listitem')).toHaveCount(11)
 })
