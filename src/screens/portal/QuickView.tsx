@@ -11,6 +11,7 @@ import { Button, buttonClass, cx } from '../../ui/controls'
 import { Dialog, ErrorNote } from '../../ui/feedback'
 import { IconCheck, IconImage, IconPlus } from '../../ui/icons'
 import { FadeImg, Skeleton, Swatch } from '../../ui/media'
+import { ProductImage, productImageClass } from './ProductImage'
 import { SizesTable } from '../shared/ArticleData'
 import { byColour } from './Gallery'
 
@@ -53,7 +54,7 @@ function QuickViewBody({ summary, name, selected, onToggle, onClose }: { summary
     summary.collection,
   ].filter(Boolean)
   // The image shown first is the grid's own thumbnail; the large one replaces it once loaded.
-  const src = image?.renditions.web.url ?? (!colour || colour === summary.colors[0]?.code ? summary.thumb_url : summary.colors.find((c) => c.code === colour)?.thumb_url) ?? null
+  const src = (!colour || colour === summary.colors[0]?.code ? summary.thumb_url : summary.colors.find((c) => c.code === colour)?.thumb_url) ?? null
   const placeholder = (
     <div className="grid size-full place-items-center text-stone-400">
       <IconImage size={36} />
@@ -66,8 +67,12 @@ function QuickViewBody({ summary, name, selected, onToggle, onClose }: { summary
   return (
     <div className="grid @container md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
       <div className="space-y-3 bg-[var(--img-bg)] p-3 md:p-4">
-        <div className="relative aspect-[4/5] overflow-hidden">
-          {src ? <FadeImg src={src} alt={image ? localized(image.alt_text, lang) || `${summary.style_number} ${colourName(current)} ${image.position}` : ''} fallback={placeholder} className="product-img size-full" /> : placeholder}
+        <div className="relative aspect-[3/4] overflow-hidden">
+          {image ? (
+            <ProductImage asset={image} alt={localized(image.alt_text, lang) || `${summary.style_number} ${colourName(current)} ${image.position}`} fallback={placeholder} />
+          ) : src ? (
+            <FadeImg src={src} alt="" fallback={placeholder} className="product-img size-full" />
+          ) : placeholder}
         </div>
         {strip && (
           <ul className="flex h-16 gap-2 overflow-x-auto scrollbar-none" aria-label={t('portal.product.images')}>
@@ -78,9 +83,9 @@ function QuickViewBody({ summary, name, selected, onToggle, onClose }: { summary
                   onClick={() => setActive(i)}
                   aria-label={t('portal.product.showImage', { n: a.position })}
                   aria-current={i === active}
-                  className={cx('block size-16 overflow-hidden border-2 transition-[opacity,border-color] duration-150', i === active ? 'border-stone-900' : 'border-transparent opacity-80 hover:opacity-100')}
+                  className={cx('block aspect-[3/4] w-12 overflow-hidden border-2 transition-[opacity,border-color] duration-150', i === active ? 'border-stone-900' : 'border-transparent opacity-80 hover:opacity-100')}
                 >
-                  <FadeImg src={a.renditions.thumb.url} alt="" loading="lazy" className="product-img size-full" />
+                  <FadeImg src={a.renditions.thumb.url} alt="" loading="lazy" className={productImageClass(a, 'thumb')} />
                 </button>
               </li>
             ))}

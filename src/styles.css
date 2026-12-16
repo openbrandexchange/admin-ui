@@ -137,7 +137,7 @@
      gallery's zoom. */
   .img-fade {
     transition:
-      opacity 0.3s ease-out,
+      opacity 0.16s ease-out,
       scale 0.7s cubic-bezier(0.2, 0, 0, 1),
       transform 0.2s ease-out;
   }

@@ -11,6 +11,7 @@ import { swatchHex } from '../../lib/swatch'
 import { BELOW_HEADER, PAGE_TITLE } from '../../shell/layout'
 import { Badge, Button, cx } from '../../ui/controls'
 import { FadeImg, Skeleton, Swatch } from '../../ui/media'
+import { productImageClass } from './ProductImage'
 import { Gallery, byColour } from './Gallery'
 import { EmptyState, ErrorNote } from '../../ui/feedback'
 import { IconCheck, IconChevronLeft, IconPlus } from '../../ui/icons'
@@ -43,11 +44,13 @@ function ProductSkeleton() {
   const { t } = useTranslation()
   return (
     <div className={cx(LAYOUT, 'min-h-dvh content-start')} role="status" aria-label={t('common.loading')}>
-      <div className="flex flex-col gap-3 @5xl:flex-row-reverse">
-        <div className="img-frame aspect-[4/5] min-w-0 flex-1 animate-pulse" />
+      <div className="flex flex-col gap-3 @5xl:flex-row-reverse @5xl:items-start">
+        <div className="min-w-0 @5xl:flex-1">
+          <div className="img-frame aspect-[3/4] animate-pulse @5xl:max-h-[min(78dvh,760px)]" />
+        </div>
         <div className="flex gap-2 @5xl:w-20 @5xl:flex-col">
           {[0, 1].map((i) => (
-            <div key={i} className="img-frame aspect-[4/5] w-16 animate-pulse @5xl:w-20" />
+            <div key={i} className="img-frame aspect-[3/4] w-16 animate-pulse @5xl:w-20" />
           ))}
         </div>
       </div>
@@ -148,10 +151,10 @@ function Product({ product }: { product: ProductDetail }) {
                       <Swatch hex={hex} size="lg" className={cx('outline-offset-2 transition-[outline-color] duration-150', on ? 'outline-2 outline-stone-900' : 'outline-2 outline-transparent group-hover/sw:outline-stone-300')} />
                     </button>
                   )
-                const thumb = groups.get(c)?.[0]?.renditions.thumb.url
+                const thumb = groups.get(c)?.[0]
                 return (
-                  <button key={c} type="button" role="radio" aria-checked={on} aria-label={colourName(c)} title={colourName(c)} onClick={pick} className={cx('img-frame block aspect-[4/5] w-14 overflow-hidden border-2 transition-[border-color] duration-150', on ? 'border-stone-900' : 'border-transparent hover:border-stone-300')}>
-                    {thumb ? <FadeImg src={thumb} alt="" className="product-img size-full" /> : <span className="block p-1 text-xs">{colourName(c)}</span>}
+                  <button key={c} type="button" role="radio" aria-checked={on} aria-label={colourName(c)} title={colourName(c)} onClick={pick} className={cx('img-frame block aspect-[3/4] w-14 overflow-hidden border-2 transition-[border-color] duration-150', on ? 'border-stone-900' : 'border-transparent hover:border-stone-300')}>
+                    {thumb ? <FadeImg src={thumb.renditions.thumb.url} alt="" className={productImageClass(thumb, 'thumb')} /> : <span className="block p-1 text-xs">{colourName(c)}</span>}
                   </button>
                 )
               })}

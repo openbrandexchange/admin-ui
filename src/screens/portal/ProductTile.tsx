@@ -11,6 +11,7 @@ import { portalProductQuery } from '../../queries/portal'
 import { cx } from '../../ui/controls'
 import { IconCheck, IconEye, IconImage } from '../../ui/icons'
 import { FadeImg, Skeleton, Swatch } from '../../ui/media'
+import { productImageClass } from './ProductImage'
 
 /**
  * Grid columns per density, by the width of the portal (container queries, so the Appearance
@@ -31,7 +32,7 @@ export function TileSkeleton({ density }: { density: Density }) {
   const compact = density === 'compact'
   return (
     <div aria-hidden="true" className={cx('flex h-full flex-col', boxed && 'card overflow-hidden')}>
-      <div className={cx('aspect-[4/5] animate-pulse', boxed ? 'bg-[var(--img-bg)]' : 'img-frame')} />
+      <div className={cx('aspect-[3/4] animate-pulse', boxed ? 'bg-[var(--img-bg)]' : 'img-frame')} />
       <div className={cx('flex flex-col', boxed ? 'p-3' : 'pt-3', compact ? 'gap-0.5' : 'gap-1')}>
         <span className={cx('flex items-center', titleLine(density))}>
           <Skeleton className="h-3 w-3/4" />
@@ -76,7 +77,8 @@ export function ProductTile({
   const swatch = product.colors.find((c) => c.code === colour)
   const first = (colour && swatch?.thumb_url) || product.thumb_url
   const sameColour = detail.data?.assets.filter((a) => (a.color_code ?? '') === (activeColour ?? '')).sort((a, b) => a.position - b.position) ?? []
-  const second = sameColour[1]?.renditions.thumb.url ?? null
+  const firstAsset = sameColour.find((a) => a.renditions.thumb.url === first)
+  const second = sameColour[1]
   const compact = density === 'compact'
   const boxed = theme.cardStyle !== 'plain'
   const shown = product.colors.slice(0, compact ? 4 : 6)
@@ -88,18 +90,18 @@ export function ProductTile({
 
   return (
     <article className={cx('group relative flex h-full flex-col', boxed && 'card overflow-hidden', selected && 'ring-2 ring-accent ring-offset-2 ring-offset-stone-50')} onPointerEnter={warm} onFocus={warm}>
-      <div className={cx('relative aspect-[4/5] overflow-hidden', boxed ? 'bg-[var(--img-bg)]' : 'img-frame')}>
+      <div className={cx('relative aspect-[3/4] overflow-hidden', boxed ? 'bg-[var(--img-bg)]' : 'img-frame')}>
         <Link to="/products/$id" params={{ id: product.id }} className="block size-full" aria-label={`${name} · ${product.style_number}`}>
           {first ? (
             <>
-              <FadeImg src={first} alt="" loading="lazy" decoding="async" fallback={placeholder} className="product-img size-full group-hover:scale-[1.03] motion-reduce:group-hover:scale-100" />
+              <FadeImg src={first} alt="" loading="lazy" decoding="async" fallback={placeholder} className={cx(productImageClass(firstAsset, 'tile'), 'group-hover:scale-[1.03] motion-reduce:group-hover:scale-100')} />
               {second && !colour && (
                 <img
-                  src={second}
+                  src={second.renditions.thumb.url}
                   alt=""
                   decoding="async"
-                  onLoad={() => setSecondLoaded(second)}
-                  className={cx('product-img absolute inset-0 size-full opacity-0 transition-opacity duration-500 ease-out', secondLoaded === second && 'group-hover:opacity-100 group-focus-within:opacity-100')}
+                  onLoad={() => setSecondLoaded(second.renditions.thumb.url)}
+                  className={cx(productImageClass(second, 'tile'), 'absolute inset-0 opacity-0 transition-opacity duration-200 ease-out', secondLoaded === second.renditions.thumb.url && 'group-hover:opacity-100 group-focus-within:opacity-100')}
                 />
               )}
             </>

@@ -20,6 +20,9 @@ export function FadeImg({ className, fallback = null, alt = '', onLoad, onError,
   return (
     <img
       {...img}
+      ref={(el) => {
+        if (state === 'loading' && el?.complete && el.naturalWidth > 0) setState('loaded')
+      }}
       alt={alt}
       data-loaded={state === 'loaded'}
       className={cx('img-fade', className)}

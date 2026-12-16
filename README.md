@@ -20,7 +20,7 @@ bun install && bun run mock        # the whole portal in your browser, with demo
 
 Open the printed URL (http://localhost:5173). The portal API runs in your browser (a service worker seeded with the spec's fictional *MAISON NOOR Group* fixtures), so nothing else is needed. Changes to the code reload at once.
 
-Against a real node on your computer (node-go, node-ts or node-php, which all listen on http://localhost:8080):
+For local development we recommend [openbrandexchange/node-rs](https://github.com/openbrandexchange/node-rs), the Rust reference implementation. The dev server proxies requests to http://localhost:8080 by default and also works with node-go, node-ts and node-php.
 
 ```sh
 bun install && bun run dev         # proxies /admin/api, /obx and /.well-known to http://localhost:8080
