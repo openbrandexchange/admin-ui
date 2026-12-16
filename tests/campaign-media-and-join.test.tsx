@@ -35,11 +35,12 @@ function renderJoinRoute(initialPath: string) {
   const rootRoute = createRootRoute({ component: () => <Outlet /> })
   const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: '/', component: () => <div>Portal Home</div> })
   const loginRoute = createRoute({ getParentRoute: () => rootRoute, path: '/login', component: () => <div>Login Page</div> })
+  const forgotRoute = createRoute({ getParentRoute: () => rootRoute, path: '/forgot-password', component: () => <div>Forgot Password</div> })
   const requestRoute = createRoute({ getParentRoute: () => rootRoute, path: '/request-access', component: () => <div>Request Access</div> })
   const publicLayout = createRoute({ getParentRoute: () => rootRoute, id: 'public', component: () => <Outlet /> })
   const joinRoute = createRoute({ getParentRoute: () => publicLayout, path: '/join/$token', component: JoinScreen })
   const router = createRouter({
-    routeTree: rootRoute.addChildren([homeRoute, loginRoute, requestRoute, publicLayout.addChildren([joinRoute])]),
+    routeTree: rootRoute.addChildren([homeRoute, loginRoute, forgotRoute, requestRoute, publicLayout.addChildren([joinRoute])]),
     history: createMemoryHistory({ initialEntries: [initialPath] }),
   })
   return render(
@@ -182,5 +183,41 @@ describe('JoinScreen (/join/$token)', () => {
 
     expect(await screen.findByRole('link', { name: /request access/i })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /back to log in/i })).toBeInTheDocument()
+  })
+
+  it('shows a clear duplicate-account message with login and forgot-password links on email_in_use', async () => {
+    const user = userEvent.setup()
+    server.use(
+      http.get('/admin/api/branding', () => HttpResponse.json({ name: 'Atelier Nord', access_requests_enabled: true })),
+      http.get('/admin/api/join/:token', ({ params }) =>
+        HttpResponse.json({ portal_name: 'Atelier Nord', slug: 'atelier-nord', token: params.token }),
+      ),
+      http.post('/admin/api/join/:token', () =>
+        HttpResponse.json(
+          {
+            type: 'https://openbrandexchange.org/errors/email_in_use',
+            title: 'Conflict',
+            status: 409,
+            detail: 'This email address already has an account.',
+            obx_error: 'email_in_use',
+          },
+          { status: 409 },
+        ),
+      ),
+    )
+
+    renderJoinRoute('/join/dup-token')
+
+    expect(await screen.findByRole('heading', { name: /Atelier Nord/i })).toBeInTheDocument()
+    await user.type(screen.getByLabelText(/company|shop|store/i), 'Boutique Noord')
+    await user.type(screen.getByLabelText(/your name/i), 'Mila')
+    await user.type(screen.getByLabelText(/email/i), 'existing@boutique.test')
+    await user.type(screen.getByLabelText(/^new password|^password/i), 'SuperSecret2026!')
+    await user.type(screen.getByLabelText(/confirm|repeat/i), 'SuperSecret2026!')
+    await user.click(screen.getByRole('button', { name: /create account/i }))
+
+    expect(await screen.findByText(/already has an account/i)).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /^log in$/i })).toHaveAttribute('href', '/login')
+    expect(screen.getByRole('link', { name: /forgot your password/i })).toHaveAttribute('href', '/forgot-password')
   })
 })
