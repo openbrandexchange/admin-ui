@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Keep generated OpenAPI types in sync whenever a sibling ../spec checkout is
+# present, so `In step with the spec` never fails in CI after commit.
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+
+SPEC_DIR="${OBX_SPEC_DIR:-../spec}"
+if [ -d "$SPEC_DIR/openapi" ]; then
+  bun run gen:api "$SPEC_DIR" >/dev/null
+  if ! git diff --quiet -- src/api; then
+    echo "[pre-commit] Regenerated src/api from $SPEC_DIR and staged the update."
+    git add src/api
+  fi
+fi
