@@ -2,7 +2,7 @@
 // inline errors, and background jobs for large sets.
 import { useState, type ReactNode } from 'react'
 import { useMutation } from '@tanstack/react-query'
-import { Link } from '@tanstack/react-router'
+import { useNavigate } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { downloadExcel, downloadFile } from '../../lib/download'
 import { LARGE_DOWNLOAD_THRESHOLD } from '../../lib/collections'
@@ -11,7 +11,7 @@ import { csvDelimiter } from '../../i18n/languages'
 import { useCreateDownloadJob, useViewer } from '../../queries/portal'
 import type { DownloadJobInput } from '../../api/types'
 import { Button, Checkbox, Segmented } from '../../ui/controls'
-import { Dialog, ErrorNote, Notice } from '../../ui/feedback'
+import { Dialog, ErrorNote } from '../../ui/feedback'
 import { IconDownload } from '../../ui/icons'
 
 export type DownloadVariant = 'original' | 'web' | 'square'
@@ -123,6 +123,7 @@ export function BackgroundZipDialog({
   total?: number
 }) {
   const { t } = useTranslation()
+  const navigate = useNavigate()
   const [variant] = useVariant()
   const viewer = useViewer()
   const [withCsv, setWithCsv] = useState(true)
@@ -133,14 +134,21 @@ export function BackgroundZipDialog({
     create.reset()
     onClose()
   }
+  const onJobStarted = () => {
+    close()
+    void navigate({ to: '/downloads' })
+  }
   const startRecent = () => {
     if (input.source !== 'filter') return
-    create.mutate({
-      ...input,
-      filter: { ...input.filter, updated_since: sinceDays(30) },
-      variant,
-      include_data_csv: canCsv && withCsv,
-    })
+    create.mutate(
+      {
+        ...input,
+        filter: { ...input.filter, updated_since: sinceDays(30) },
+        variant,
+        include_data_csv: canCsv && withCsv,
+      },
+      { onSuccess: onJobStarted },
+    )
   }
   return (
     <Dialog
@@ -148,42 +156,34 @@ export function BackgroundZipDialog({
       onClose={close}
       title={title}
       footer={
-        create.isSuccess ? (
-          <Link to="/downloads" className="inline-flex h-10 items-center rounded-control bg-accent px-4 text-sm font-medium text-accent-contrast">
-            {t('portal.jobs.goToDownloads')}
-          </Link>
-        ) : (
-          <>
-            <Button onClick={close}>{t('common.cancel')}</Button>
-            <Button variant="primary" loading={create.isPending} onClick={() => create.mutate({ ...input, variant, include_data_csv: canCsv && withCsv })}>
-              {t('portal.jobs.start')}
-            </Button>
-          </>
-        )
+        <>
+          <Button onClick={close}>{t('common.cancel')}</Button>
+          <Button
+            variant="primary"
+            loading={create.isPending}
+            onClick={() => create.mutate({ ...input, variant, include_data_csv: canCsv && withCsv }, { onSuccess: onJobStarted })}
+          >
+            {t('portal.jobs.start')}
+          </Button>
+        </>
       }
     >
-      {create.isSuccess ? (
-        <Notice tone="ok">{t('portal.jobs.started')}</Notice>
-      ) : (
-        <>
-          {description && <p className="text-sm text-stone-600">{description}</p>}
-          {showLargeShortcut && (
-            <div className="space-y-2.5 rounded-control border border-stone-200 bg-stone-50 p-3.5">
-              <p className="text-xs text-stone-700">{t('portal.jobs.largeHint')}</p>
-              <Button variant="primary" size="sm" loading={create.isPending} onClick={startRecent}>
-                <IconDownload size={15} />
-                {t('portal.jobs.recentOnly')}
-              </Button>
-            </div>
-          )}
-          <div className="space-y-2">
-            <VariantPicker />
-            <VariantHelp />
-          </div>
-          {canCsv && <Checkbox label={t('portal.jobs.includeCsv')} checked={withCsv} onChange={(e) => setWithCsv(e.target.checked)} />}
-          <ErrorNote error={create.error} />
-        </>
+      {description && <p className="text-sm text-stone-600">{description}</p>}
+      {showLargeShortcut && (
+        <div className="space-y-2.5 rounded-control border border-stone-200 bg-stone-50 p-3.5">
+          <p className="text-xs text-stone-700">{t('portal.jobs.largeHint')}</p>
+          <Button variant="primary" size="sm" loading={create.isPending} onClick={startRecent}>
+            <IconDownload size={15} />
+            {t('portal.jobs.recentOnly')}
+          </Button>
+        </div>
       )}
+      <div className="space-y-2">
+        <VariantPicker />
+        <VariantHelp />
+      </div>
+      {canCsv && <Checkbox label={t('portal.jobs.includeCsv')} checked={withCsv} onChange={(e) => setWithCsv(e.target.checked)} />}
+      <ErrorNote error={create.error} />
     </Dialog>
   )
 }
