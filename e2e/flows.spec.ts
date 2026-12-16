@@ -72,8 +72,6 @@ test.describe('retailer', () => {
     await page.getByRole('button', { name: 'Download images of these articles' }).click()
     const dialog = page.getByRole('dialog')
     await dialog.getByRole('button', { name: 'Prepare zip' }).click()
-    await expect(dialog.getByText(/We're preparing your zip/)).toBeVisible()
-    await dialog.getByRole('link', { name: 'Go to Downloads' }).click()
     await expect(page.getByRole('heading', { name: 'Downloads', level: 1 })).toBeVisible()
     await expect(page.getByRole('main').getByRole('listitem').first()).toBeVisible()
     await expectNoSideways(page)

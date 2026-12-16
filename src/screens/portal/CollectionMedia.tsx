@@ -1,5 +1,5 @@
-// Optional collection campaign media section (campaign film, vertical reels, editorial stills)
-// with built-in Theater playback modal and direct downloads. Lazily loaded per drop.
+// Optional collection campaign media strip (campaign film, vertical reels, editorial stills)
+// kept compact in one uniform-height horizontal row so product cards stay above the fold.
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -42,119 +42,103 @@ export function CollectionMediaSection({ collection }: { collection: string }) {
   const films = items.filter((m) => m.kind === 'film')
   const reels = items.filter((m) => m.kind === 'reel')
   const stills = items.filter((m) => m.kind === 'still')
+  const stripHeight = 'h-40 sm:h-44 @5xl:h-48'
 
   return (
-    <section className="space-y-6 pb-2" aria-label={t('portal.media.film')}>
-      {films.map((film) => {
-        const dur = formatDuration(film.duration_seconds)
-        return (
-          <div key={film.id} className="group relative overflow-hidden rounded-[var(--radius-image)] border border-stone-200/80 bg-stone-900 shadow-xs">
-            <div className="relative aspect-[16/9] max-h-[30rem] w-full overflow-hidden">
-              {film.poster_url ? (
-                <FadeImg src={film.poster_url} alt="" className="size-full object-cover object-[50%_20%]" />
-              ) : (
-                <video src={film.url} muted playsInline preload="metadata" className="size-full object-cover" />
-              )}
-              <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
-              <div className="absolute inset-x-5 bottom-5 flex flex-wrap items-end justify-between gap-3">
-                <div className="space-y-1.5 text-snow">
-                  {dur && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-black/55 px-2.5 py-1 text-xs font-medium backdrop-blur-xs tabular-nums">
-                      <IconVideo size={13} />
-                      {dur}
-                    </span>
-                  )}
-                  <h2 className="display text-2xl @5xl:text-3xl">{film.title || t('portal.media.film')}</h2>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setActive(film)}
-                    className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-control bg-white/95 px-4 text-sm font-medium text-stone-900 shadow-xs transition-colors hover:bg-white focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
-                  >
-                    <IconVideo size={15} />
-                    {t('portal.media.play')}
-                  </button>
-                  {film.download_url && (
-                    <a
-                      href={film.download_url}
-                      download
-                      className="inline-flex h-10 items-center justify-center gap-2 rounded-control border border-white/40 bg-black/65 px-4 text-sm font-medium text-white backdrop-blur-xs transition-colors hover:bg-black/85 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
-                    >
-                      <IconDownload size={15} />
-                      {t('portal.jobs.download')}
-                    </a>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-        )
-      })}
-
-      {reels.length > 0 && (
-        <div className="space-y-3">
-          <div className="flex items-baseline justify-between">
-            <h3 className="display text-xl text-stone-900">
-              {t('portal.media.reels')} <span className="text-sm font-sans font-normal text-stone-500 tabular-nums">{reels.length}</span>
-            </h3>
-          </div>
-          <ul className="flex gap-3 overflow-x-auto pb-1">
-            {reels.map((reel, idx) => {
-              const dur = formatDuration(reel.duration_seconds)
-              const label = reel.title || `${t('portal.media.reels')} ${idx + 1}`
-              return (
-                <li key={reel.id} className="w-44 shrink-0 @5xl:w-52">
-                  <button
-                    type="button"
-                    aria-label={label}
-                    onClick={() => setActive(reel)}
-                    className="group relative block aspect-[9/16] w-full overflow-hidden rounded-[var(--radius-image)] border border-stone-200/80 bg-stone-900 text-left shadow-xs focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
-                  >
-                    {reel.poster_url ? (
-                      <FadeImg src={reel.poster_url} alt="" loading="lazy" className="size-full object-cover object-[50%_20%] transition-transform duration-300 group-hover:scale-[1.03]" />
-                    ) : (
-                      <video src={reel.url} muted playsInline preload="metadata" className="size-full object-cover" />
-                    )}
-                    <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/65 to-transparent" />
+    <section className="space-y-2" aria-label={t('portal.media.film')}>
+      <ul className="flex gap-3 overflow-x-auto pb-1">
+        {films.map((film) => {
+          const dur = formatDuration(film.duration_seconds)
+          const label = film.title || t('portal.media.film')
+          return (
+            <li key={film.id} className={cx('group relative aspect-[16/9] shrink-0 overflow-hidden rounded-[var(--radius-image)] border border-stone-200/80 bg-stone-900 shadow-xs', stripHeight)}>
+              <button
+                type="button"
+                aria-label={`${t('portal.media.play')} ${label}`}
+                onClick={() => setActive(film)}
+                className="block size-full cursor-pointer text-left focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+              >
+                {film.poster_url ? (
+                  <FadeImg src={film.poster_url} alt="" className="size-full object-cover object-[50%_20%] transition-transform duration-300 group-hover:scale-[1.03]" />
+                ) : (
+                  <video src={film.url} muted playsInline preload="metadata" className="size-full object-cover" />
+                )}
+                <span aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
+                <span className="absolute inset-x-3 bottom-2.5 flex items-end justify-between gap-2">
+                  <span className="min-w-0 space-y-1 text-snow">
                     {dur && (
-                      <span className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-xs font-medium text-white backdrop-blur-xs tabular-nums">
-                        <IconVideo size={12} />
+                      <span className="inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-medium backdrop-blur-xs tabular-nums">
+                        <IconVideo size={11} />
                         {dur}
                       </span>
                     )}
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        </div>
-      )}
+                    <span className="display block truncate text-base leading-tight">{label}</span>
+                  </span>
+                  <span className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-control bg-white/95 px-2.5 text-xs font-medium text-stone-900 shadow-xs transition-colors group-hover:bg-white">
+                    <IconVideo size={13} />
+                    {t('portal.media.play')}
+                  </span>
+                </span>
+              </button>
+              {film.download_url && (
+                <a
+                  href={film.download_url}
+                  download
+                  aria-label={t('portal.jobs.download')}
+                  title={t('portal.jobs.download')}
+                  className="absolute top-2.5 right-2.5 inline-flex size-8 items-center justify-center rounded-control border border-white/35 bg-black/60 text-white backdrop-blur-xs transition-colors hover:bg-black/85 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
+                >
+                  <IconDownload size={14} />
+                </a>
+              )}
+            </li>
+          )
+        })}
 
-      {stills.length > 0 && (
-        <div className="space-y-3">
-          <h3 className="display text-xl text-stone-900">
-            {t('portal.media.stills')} <span className="text-sm font-sans font-normal text-stone-500 tabular-nums">{stills.length}</span>
-          </h3>
-          <ul className="grid grid-cols-2 gap-3 @3xl:grid-cols-3 @5xl:grid-cols-6">
-            {stills.map((still, idx) => {
-              const label = still.title || `${t('portal.media.stills')} ${idx + 1}`
-              return (
-                <li key={still.id}>
-                  <button
-                    type="button"
-                    aria-label={label}
-                    onClick={() => setActive(still)}
-                    className="group block aspect-[4/5] w-full overflow-hidden rounded-[var(--radius-image)] border border-stone-200/80 bg-stone-100 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
-                  >
-                    <FadeImg src={still.poster_url || still.url} alt="" loading="lazy" className="size-full object-cover object-[50%_20%] transition-transform duration-300 group-hover:scale-[1.03]" />
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        </div>
-      )}
+        {reels.map((reel, idx) => {
+          const dur = formatDuration(reel.duration_seconds)
+          const label = reel.title || `${t('portal.media.reels')} ${idx + 1}`
+          return (
+            <li key={reel.id} className={cx('aspect-[9/16] shrink-0', stripHeight)}>
+              <button
+                type="button"
+                aria-label={label}
+                onClick={() => setActive(reel)}
+                className="group relative block size-full cursor-pointer overflow-hidden rounded-[var(--radius-image)] border border-stone-200/80 bg-stone-900 text-left shadow-xs focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+              >
+                {reel.poster_url ? (
+                  <FadeImg src={reel.poster_url} alt="" loading="lazy" className="size-full object-cover object-[50%_20%] transition-transform duration-300 group-hover:scale-[1.03]" />
+                ) : (
+                  <video src={reel.url} muted playsInline preload="metadata" className="size-full object-cover" />
+                )}
+                <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/65 to-transparent" />
+                {dur && (
+                  <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-medium text-white backdrop-blur-xs tabular-nums">
+                    <IconVideo size={11} />
+                    {dur}
+                  </span>
+                )}
+              </button>
+            </li>
+          )
+        })}
+
+        {stills.map((still, idx) => {
+          const label = still.title || `${t('portal.media.stills')} ${idx + 1}`
+          return (
+            <li key={still.id} className={cx('aspect-[4/5] shrink-0', stripHeight)}>
+              <button
+                type="button"
+                aria-label={label}
+                onClick={() => setActive(still)}
+                className="group block size-full cursor-pointer overflow-hidden rounded-[var(--radius-image)] border border-stone-200/80 bg-stone-100 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+              >
+                <FadeImg src={still.poster_url || still.url} alt="" loading="lazy" className="size-full object-cover object-[50%_20%] transition-transform duration-300 group-hover:scale-[1.03]" />
+              </button>
+            </li>
+          )
+        })}
+      </ul>
 
       <Dialog
         open={!!active}
