@@ -7,7 +7,7 @@ import { usePreview, useTheme } from '../../lib/branding'
 import { formatNumber } from '../../lib/format'
 import { usePref, sinceDays } from '../../lib/prefs'
 import type { Density } from '../../lib/theme'
-import { facetsQuery, fetchAllProductIds, portalProductsQuery, useSelection, useSetSelection, useViewer } from '../../queries/portal'
+import { cleanFilter, facetsQuery, fetchAllProductIds, portalProductsQuery, useSelection, useSetSelection, useViewer } from '../../queries/portal'
 import { catalogSearch, type CatalogSearch } from '../../router'
 import { BELOW_HEADER, PAGE_TITLE } from '../../shell/layout'
 import { Button, Segmented, cx } from '../../ui/controls'
@@ -123,7 +123,8 @@ export function CatalogScreen() {
             <IconDownload size={16} />
             {t('portal.catalog.downloadAll')}
           </Button>
-          <CsvButton size="sm" path="/admin/api/portal/products/data.csv" query={{ q: filter.q, brand_id: filter.brand_id, updated_since: filter.updated_since }}>
+          {/* The whole filter, collection included: Excel with Drop 1 chosen holds Drop 1 only. */}
+          <CsvButton size="sm" path="/admin/api/portal/products/data.csv" query={cleanFilter(filter)}>
             {t('portal.catalog.csv')}
           </CsvButton>
         </div>

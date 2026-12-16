@@ -2,9 +2,10 @@ import { useTranslation } from 'react-i18next'
 import type { DownloadJob } from '../../api/types'
 import { formatBytes, formatDate, formatRelative } from '../../lib/format'
 import { useDownloadJobs } from '../../queries/portal'
-import { Badge, Loading, cx } from '../../ui/controls'
+import { apiUrl } from '../../api/client'
+import { Badge, Loading, buttonClass, cx } from '../../ui/controls'
 import { EmptyState, ErrorNote } from '../../ui/feedback'
-import { DownloadButton } from './DownloadTools'
+import { IconDownload } from '../../ui/icons'
 import { PAGE_TITLE, READING_COLUMN } from '../../shell/layout'
 
 const TONE: Record<DownloadJob['status'], 'neutral' | 'blue' | 'green' | 'red'> = {
@@ -57,9 +58,12 @@ export function DownloadsScreen() {
                 </div>
                 <Badge tone={TONE[j.status]}>{t(`portal.jobs.status.${j.status}`)}</Badge>
                 {j.status === 'succeeded' && (
-                  <DownloadButton variant="primary" size="sm" path={`/admin/api/portal/download-jobs/${encodeURIComponent(j.id)}/file`} fallbackName="download.zip">
+                  // A plain link: the browser streams a zip of several GB to disk itself, instead of
+                  // holding it in memory first.
+                  <a href={apiUrl(`/admin/api/portal/download-jobs/${encodeURIComponent(j.id)}/file`)} download className={buttonClass('primary', 'sm')}>
+                    <IconDownload size={16} />
                     {t('portal.jobs.download')}
-                  </DownloadButton>
+                  </a>
                 )}
               </li>
             )

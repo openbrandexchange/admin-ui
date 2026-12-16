@@ -18,7 +18,7 @@ async function tabTo(page: Page, test: string, max = 150) {
 test('the first Tab offers a skip link that jumps to the content', async ({ page }) => {
   await logIn(page, buyer)
   await page.goto('./ean')
-  await expect(page.getByRole('heading', { name: 'EAN list' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Download your order' })).toBeVisible()
   await page.keyboard.press('Tab')
   const skip = page.getByRole('link', { name: 'Skip to content' })
   await expect(skip).toBeFocused()

@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { FacetValue, Facets } from '../../api/types'
 import { localized } from '../../lib/localized'
@@ -50,12 +51,17 @@ export function useFacetLabel() {
 // itself: a legend sits on its fieldset's top border and ignores the fieldset's padding, which
 // left the title glued to the rule above it and far from its own options.
 const groupCls = 'min-w-0 pb-4'
+/** Values a long group shows before "View all". */
+const FOLD = 8
 const legendCls = 'w-full border-t border-stone-200 pt-4 pb-2 text-sm font-semibold text-stone-900'
 const pillCls = 'h-8 rounded-full border px-3 text-xs font-medium transition-[color,background-color,border-color,scale] duration-150 active:scale-[0.96]'
 
 export function FilterPanel({ facets, search, onChange }: { facets: Facets | undefined; search: CatalogSearch; onChange: (next: CatalogSearch) => void }) {
   const { t } = useTranslation()
   const label = useFacetLabel()
+  // Long groups show their first values and the chosen ones; the rest opens in place. One
+  // scrolling column (the rail), never a scrolling list inside it.
+  const [open, setOpen] = useState<string[]>([])
   return (
     <div className="[&>fieldset:first-child>legend]:border-t-0 [&>fieldset:first-child>legend]:pt-0">
       <fieldset className={groupCls}>
@@ -97,11 +103,13 @@ export function FilterPanel({ facets, search, onChange }: { facets: Facets | und
         const values = family === 'qualifier' ? byVocabulary(facets?.[facet] ?? []) : key === 'collection' ? orderCollections(facets?.[facet] ?? []) : (facets?.[facet] ?? [])
         const chosen = search[key] ?? []
         if (!values.length && !chosen.length) return null
+        const folded = values.length > FOLD + 2 && !open.includes(key)
+        const shown = folded ? values.filter((v, i) => i < FOLD || chosen.includes(v.value)) : values
         return (
           <fieldset key={key} className={groupCls}>
             <legend className={legendCls}>{t(`portal.filters.${key}`)}</legend>
-            <ul className="max-h-56 space-y-1 overflow-y-auto pr-1">
-              {values.map((v) => {
+            <ul className="space-y-1">
+              {shown.map((v) => {
                 const on = chosen.includes(v.value)
                 // The brand's own colour beside its name, when the node sends it.
                 const hex = key === 'color' ? swatchHex(v.hex) : null
@@ -122,6 +130,11 @@ export function FilterPanel({ facets, search, onChange }: { facets: Facets | und
                 )
               })}
             </ul>
+            {folded && (
+              <button type="button" onClick={() => setOpen([...open, key])} className="mt-1 h-8 px-1 text-xs font-medium text-stone-600 underline underline-offset-2 hover:text-stone-900">
+                {t('common.viewAll')} ({values.length})
+              </button>
+            )}
           </fieldset>
         )
       })}

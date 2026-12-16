@@ -2,7 +2,7 @@
 
 The shared web interface for an Open Brand Exchange portal: one static single-page app with
 
-- **the retailer portal** at `/`: browse the catalog, filter, read each article's label information (composition, care, origin, footwear materials, certifications), measurements and features, select articles, paste an EAN list, download photos (original, web, square) and article data, prepare large zips, manage your account and API keys for your software;
+- **the retailer portal** at `/`: browse the catalog, filter, read each article's label information (composition, care, origin, footwear materials, certifications), measurements and features, select articles, drop or paste an order (PDF, Excel, CSV, article numbers or EANs) and download exactly what was ordered, view and download a collection's campaign, download photos (original, web, square) and article data, prepare large zips, manage your account and API keys for your software;
 - **the brand admin** at `/admin`: dashboard, catalog and article editor (sizes, EANs, measurements, label information, photos, usage rights, AI provenance), imports with row-level problems and label warnings, automatic upload (scheduled imports, access keys, ready-made recipes, notifications), retailers and their access, access requests, statistics and settings;
 - **the public pages**: first-run setup, login, password reset, invitations and the "request access" form.
 

@@ -1,32 +1,35 @@
 import { useState } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
+import type { LocalizedText, OrderLookupResult } from '../../api/types'
 import { localized } from '../../lib/localized'
 import { splitCodes } from '../../lib/validate'
-import { useGtinLookup, useSelection, useSetSelection, useViewer } from '../../queries/portal'
-import { Badge, Button, CopyButton } from '../../ui/controls'
+import { isOrderFile, useOrderLookup, useSelection, useSetSelection, useViewer } from '../../queries/portal'
+import { Badge, Button, CopyButton, cx } from '../../ui/controls'
 import { ErrorNote, Notice } from '../../ui/feedback'
-import { IconDownload, IconImage, IconPlus } from '../../ui/icons'
+import { IconClock, IconDownload, IconFile, IconImage, IconPlus, IconUpload, IconX } from '../../ui/icons'
 import { BackgroundZipDialog } from './DownloadTools'
 import { PAGE_TITLE, READING_COLUMN } from '../../shell/layout'
 
-/** Paste a list of EANs (from an order, an Excel column …) and get the matching products. */
+/** A name the node sends as plain text or per language. */
+const text = (v: string | LocalizedText | null | undefined, lang: string) => (v ? (typeof v === 'string' ? v : localized(v, lang)) : null)
+
+const ACCEPT = '.pdf,.xlsx,.xls,.csv,.txt,application/pdf,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+
+/**
+ * Download an order: drop the order itself (PDF, Excel, CSV) or paste article numbers, style
+ * numbers or EANs. The node sorts the lines into what can be downloaded now, what the brand
+ * knows but has no photos of yet (with the drop they come with) and what it does not know.
+ */
 export function EanListScreen() {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const [text, setText] = useState('')
-  const lookup = useGtinLookup()
+  const [file, setFile] = useState<File | null>(null)
+  const lookup = useOrderLookup()
   const viewer = useViewer()
-  const selection = useSelection()
-  const setSelection = useSetSelection()
-  const [jobOpen, setJobOpen] = useState(false)
-  const [added, setAdded] = useState<number | null>(null)
   const codes = splitCodes(text)
   const max = viewer.data?.limits?.gtin_lookup_max ?? 2000
   const result = lookup.data
-  const unmatched = result?.results.filter((r) => r.status === 'unmatched') ?? []
-  const invalid = result?.results.filter((r) => r.status === 'invalid') ?? []
-  const matched = result?.results.filter((r) => r.status === 'matched') ?? []
-  const productIds = result?.products.map((p) => p.id) ?? []
 
   return (
     <div className={`${READING_COLUMN} space-y-6`}>
@@ -38,20 +41,20 @@ export function EanListScreen() {
         className="card space-y-3 p-5"
         onSubmit={(e) => {
           e.preventDefault()
-          setAdded(null)
-          lookup.mutate(text)
+          lookup.mutate({ text, file })
         }}
       >
-        <label htmlFor="ean-input" className="block text-sm font-medium">
+        <DropZone file={file} onFile={setFile} />
+        <label htmlFor="ean-input" className="block pt-1 text-sm font-medium">
           {t('portal.ean.label')}
         </label>
         <textarea
           id="ean-input"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          rows={8}
+          rows={6}
           className="input font-mono text-sm"
-          placeholder={'2000100101018\n2000100101025; 2000100101032'}
+          placeholder={'NKS01219-62\nMN-1001\n2000100101018'}
           aria-describedby="ean-count"
         />
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -59,94 +62,180 @@ export function EanListScreen() {
             {t('portal.ean.detected', { count: codes.length })}
             {codes.length > max && <span className="ml-2 font-medium text-red-700">{t('portal.ean.tooMany', { max })}</span>}
           </p>
-          <Button type="submit" variant="primary" loading={lookup.isPending} disabled={!codes.length || codes.length > max}>
+          <Button type="submit" variant="primary" loading={lookup.isPending} disabled={(!codes.length && !file) || codes.length > max}>
             {t('portal.ean.submit')}
           </Button>
         </div>
         <ErrorNote error={lookup.error} />
       </form>
 
-      {result && (
-        <section className="space-y-4" aria-labelledby="ean-results">
-          <h2 id="ean-results" className="sr-only">
-            {t('portal.ean.results')}
-          </h2>
-          <div className="flex flex-wrap gap-2">
-            <Badge tone="green">{t('portal.ean.matched', { count: matched.length })}</Badge>
-            <Badge tone={unmatched.length ? 'amber' : 'neutral'}>{t('portal.ean.unmatched', { count: unmatched.length })}</Badge>
-            {invalid.length > 0 && <Badge tone="red">{t('portal.ean.invalid', { count: invalid.length })}</Badge>}
-          </div>
+      {result && <OrderResult key={lookup.submittedAt} result={result} />}
+    </div>
+  )
+}
 
-          {productIds.length > 0 && (
+/** The order as a file: dropped on the zone or chosen with the (keyboard reachable) file input. */
+function DropZone({ file, onFile }: { file: File | null; onFile: (f: File | null) => void }) {
+  const { t } = useTranslation()
+  const [over, setOver] = useState(false)
+  const take = (f: File | undefined) => f && isOrderFile(f) && onFile(f)
+  if (file)
+    return (
+      <div className="flex items-center gap-3 rounded-control border border-stone-200 bg-stone-50 px-3 py-2.5 text-sm">
+        <IconFile size={18} className="shrink-0 text-stone-500" />
+        <span className="min-w-0 flex-1 truncate font-medium">{file.name}</span>
+        <button type="button" onClick={() => onFile(null)} className="grid size-8 place-items-center rounded-full text-stone-600 hover:bg-stone-200" aria-label={t('portal.ean.removeFile')}>
+          <IconX size={16} />
+        </button>
+      </div>
+    )
+  return (
+    <label
+      onDragOver={(e) => {
+        e.preventDefault()
+        setOver(true)
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => {
+        e.preventDefault()
+        setOver(false)
+        take(e.dataTransfer.files[0])
+      }}
+      className={cx(
+        'flex cursor-pointer flex-col items-center gap-1 rounded-control border-2 border-dashed px-4 py-6 text-center transition-colors focus-within:ring-2 focus-within:ring-accent',
+        over ? 'border-accent bg-stone-50' : 'border-stone-300 hover:border-stone-500',
+      )}
+    >
+      <IconUpload size={22} className="text-stone-500" />
+      <span className="text-sm font-medium text-stone-800">{t('portal.ean.drop')}</span>
+      <span className="text-xs text-stone-500">{t('portal.ean.dropTypes')}</span>
+      <input type="file" accept={ACCEPT} className="sr-only" onChange={(e) => take(e.target.files?.[0])} />
+    </label>
+  )
+}
+
+function OrderResult({ result }: { result: OrderLookupResult }) {
+  const { t, i18n } = useTranslation()
+  const selection = useSelection()
+  const setSelection = useSetSelection()
+  const [jobOpen, setJobOpen] = useState(false)
+  const [added, setAdded] = useState<number | null>(null)
+  const { ready, coming_soon: soon, unknown } = result
+  const productIds = [...new Set(ready.map((r) => r.product_id))]
+  const articleIds = ready.flatMap((r) => (r.article_id ? [r.article_id] : []))
+  const images = ready.reduce((n, r) => n + (r.image_count ?? 0), 0)
+
+  return (
+    <section className="space-y-8" aria-labelledby="ean-results">
+      <h2 id="ean-results" className="sr-only">
+        {t('portal.ean.results')}
+      </h2>
+
+      <div className="space-y-3">
+        <GroupTitle tone="green" count={ready.length}>
+          {t('portal.ean.ready')}
+        </GroupTitle>
+        {ready.length > 0 && (
+          <>
             <div className="flex flex-wrap gap-2">
+              <Button variant="primary" onClick={() => setJobOpen(true)}>
+                <IconDownload size={16} />
+                {t('portal.ean.download')}
+              </Button>
               <Button
-                variant="primary"
                 loading={setSelection.isPending}
                 onClick={() => {
                   const current = selection.data?.product_ids ?? []
-                  const next = [...new Set([...current, ...productIds])]
-                  setSelection.mutate(next, { onSuccess: (s) => setAdded(s.product_ids.length - current.length) })
+                  setSelection.mutate([...new Set([...current, ...productIds])], { onSuccess: (s) => setAdded(s.product_ids.length - current.length) })
                 }}
               >
                 <IconPlus size={16} />
                 {t('portal.ean.addAll', { count: productIds.length })}
               </Button>
-              <Button onClick={() => setJobOpen(true)}>
-                <IconDownload size={16} />
-                {t('portal.ean.downloadAll')}
-              </Button>
             </div>
-          )}
-          <ErrorNote error={setSelection.error} />
-          {added !== null && (
-            <Notice tone="ok">
-              {t('portal.ean.added', { count: added })}{' '}
-              <Link to="/selection" className="font-medium underline">
-                {t('portal.ean.viewSelection')}
-              </Link>
-            </Notice>
-          )}
-
-          {(unmatched.length > 0 || invalid.length > 0) && (
-            <div className="card space-y-2 p-4">
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold">{t('portal.ean.notFoundTitle')}</h3>
-                <CopyButton value={[...unmatched, ...invalid].map((r) => r.input).join('\n')} label={t('portal.ean.copyNotFound')} />
-              </div>
-              <p className="text-xs text-stone-500">{t('portal.ean.notFoundHint')}</p>
-              <ul className="flex flex-wrap gap-1.5 font-mono text-xs">
-                {unmatched.map((r) => (
-                  <li key={r.input} className="rounded bg-amber-50 px-1.5 py-0.5 text-amber-900">
-                    {r.input}
-                  </li>
-                ))}
-                {invalid.map((r) => (
-                  <li key={r.input} className="rounded bg-red-50 px-1.5 py-0.5 text-red-800" title={t('portal.ean.invalidHint')}>
-                    {r.input}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          <ul className="grid grid-cols-2 gap-3 @3xl:grid-cols-3 @5xl:grid-cols-4">
-            {result.products.map((p) => (
-              <li key={p.id} className="overflow-hidden rounded-xl border border-stone-200 bg-white">
-                <Link to="/products/$id" params={{ id: p.id }} className="block">
-                  <div className="aspect-[4/5] bg-stone-100">
-                    {p.assets?.[0] ? <img src={p.assets[0].renditions.thumb.url} alt="" className="size-full object-contain" loading="lazy" /> : <IconImage className="m-auto mt-10 text-stone-400" />}
-                  </div>
-                  <div className="p-2">
-                    <p className="font-mono text-xs text-stone-500">{p.style_number}</p>
-                    <p className="line-clamp-2 text-sm">{localized(p.name, i18n.language)}</p>
-                  </div>
+            <ErrorNote error={setSelection.error} />
+            {added !== null && (
+              <Notice tone="ok">
+                {t('portal.ean.added', { count: added })}{' '}
+                <Link to="/selection" className="font-medium underline">
+                  {t('portal.ean.viewSelection')}
                 </Link>
+              </Notice>
+            )}
+            <ul className="grid grid-cols-2 gap-3 @3xl:grid-cols-3 @5xl:grid-cols-4" aria-label={t('portal.ean.ready')}>
+              {ready.map((r) => (
+                <li key={r.article_id ?? r.product_id} className="overflow-hidden rounded-xl border border-stone-200 bg-white">
+                  <Link to="/products/$id" params={{ id: r.product_id }} className="block">
+                    <div className="aspect-[4/5] bg-stone-100">
+                      {r.thumb_url ? <img src={r.thumb_url} alt="" className="size-full object-contain" loading="lazy" /> : <IconImage className="m-auto mt-10 text-stone-400" />}
+                    </div>
+                    <div className="space-y-0.5 p-2">
+                      <p className="truncate font-mono text-xs text-stone-500">{[r.style_number, text(r.color_name, i18n.language) ?? r.color_code].filter(Boolean).join(' · ')}</p>
+                      <p className="line-clamp-2 text-sm">{r.name ? localized(r.name, i18n.language) : r.style_number}</p>
+                      {r.image_count != null && <p className="text-xs text-stone-500 tabular-nums">{t('portal.tile.images', { count: r.image_count })}</p>}
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+
+      {soon.length > 0 && (
+        <div className="space-y-3">
+          <GroupTitle tone="blue" count={soon.length}>
+            {t('portal.ean.soon')}
+          </GroupTitle>
+          <p className="text-xs text-stone-500">{t('portal.ean.soonHint')}</p>
+          <ul className="card divide-y divide-stone-100" aria-label={t('portal.ean.soon')}>
+            {soon.map((s) => (
+              <li key={s.input} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm">
+                <IconClock size={16} className="shrink-0 text-stone-400" />
+                <span className="font-mono text-xs text-stone-600">{s.input}</span>
+                <span className="min-w-0 flex-1 truncate">{[text(s.name, i18n.language), text(s.color_name, i18n.language)].filter(Boolean).join(' · ')}</span>
+                {s.collection && <Badge tone="blue">{s.collection}</Badge>}
               </li>
             ))}
           </ul>
-        </section>
+        </div>
       )}
-      <BackgroundZipDialog open={jobOpen} onClose={() => setJobOpen(false)} title={t('portal.ean.downloadAll')} description={t('portal.jobs.intro')} input={{ source: 'products', product_ids: productIds }} />
-    </div>
+
+      {unknown.length > 0 && (
+        <div className="card space-y-2 p-4">
+          <div className="flex items-center justify-between gap-2">
+            <GroupTitle tone="amber" count={unknown.length}>
+              {t('portal.ean.unknown')}
+            </GroupTitle>
+            <CopyButton value={unknown.map((r) => r.input).join('\n')} label={t('portal.ean.copyNotFound')} />
+          </div>
+          <p className="text-xs text-stone-500">{t('portal.ean.notFoundHint')}</p>
+          <ul className="flex flex-wrap gap-1.5 font-mono text-xs" aria-label={t('portal.ean.unknown')}>
+            {unknown.map((r) => (
+              <li key={r.input} className="rounded bg-amber-50 px-1.5 py-0.5 text-amber-900">
+                {r.input}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <BackgroundZipDialog
+        open={jobOpen}
+        onClose={() => setJobOpen(false)}
+        title={t('portal.ean.download')}
+        description={images ? `${t('portal.tile.images', { count: images })} · ${t('portal.jobs.intro')}` : t('portal.jobs.intro')}
+        input={{ source: 'products', product_ids: productIds, ...(articleIds.length ? { article_ids: articleIds } : {}) }}
+      />
+    </section>
+  )
+}
+
+function GroupTitle({ tone, count, children }: { tone: 'green' | 'blue' | 'amber'; count: number; children: string }) {
+  return (
+    <h3 className="flex items-center gap-2 text-base font-semibold text-stone-900">
+      {children}
+      <Badge tone={count ? tone : 'neutral'}>{count}</Badge>
+    </h3>
   )
 }

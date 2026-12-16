@@ -208,19 +208,72 @@ describe('retailer portal', () => {
     expect(await screen.findByText(/1 article, 4 images/i)).toBeInTheDocument()
   })
 
-  it('matches a pasted EAN list and reports what was not found', async () => {
+  it('sorts a pasted order into ready, photos to follow and not recognised', async () => {
+    // MN-1003 in rust has no photos yet: known to the brand, so "photos to follow", not "not found".
+    for (const a of db().assets) if (a.data.product_external_id === 'MN-1003' && a.data.color_code === 'RST') a.status = 'unpublished'
     const r = await loginAs('retailer')
     await screen.findByRole('list', { name: /articles/i })
     await r.router.navigate({ to: '/ean' })
-    await r.user.click(await screen.findByLabelText(/^EANs$/))
-    await r.user.paste('2000100101018; 2000100101025\n1234567890128 42')
-    expect(screen.getByText(/4 codes recognised/i)).toBeInTheDocument()
-    await r.user.click(screen.getByRole('button', { name: /find articles/i }))
-    expect(await screen.findByText('2 found')).toBeInTheDocument()
-    expect(screen.getByText('1 not found')).toBeInTheDocument()
-    expect(screen.getByText('1 not a valid code')).toBeInTheDocument()
-    await r.user.click(screen.getByRole('button', { name: /add 1 article to selection/i }))
+    expect(await screen.findByRole('heading', { name: /download your order/i })).toBeInTheDocument()
+    await r.user.click(screen.getByLabelText(/or paste article numbers/i))
+    // An article number keeps its dash: never cut into "01219" and "62".
+    await r.user.paste('MN-1001-NVY; 2000100101025\nMN-1002 NKS01219-62\tMN-1003-RST')
+    expect(screen.getByText(/5 codes recognised/i)).toBeInTheDocument()
+    await r.user.click(screen.getByRole('button', { name: /find my order/i }))
+    const ready = await screen.findByRole('list', { name: /ready to download/i })
+    // MN-1001 navy (two codes), MN-1002 in both its colours.
+    expect(within(ready).getAllByRole('listitem')).toHaveLength(3)
+    const soon = screen.getByRole('list', { name: /photos to follow/i })
+    expect(within(soon).getByText('MN-1003-RST')).toBeInTheDocument()
+    expect(within(soon).getByText(/Boxy Tee · Rust/)).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: /not recognised/i })).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['NKS01219-62'])
+
+    const sent: unknown[] = []
+    const listen = async ({ request }: { request: Request }) => {
+      if (request.method === 'POST' && request.url.endsWith('/portal/download-jobs')) sent.push(await request.clone().json())
+    }
+    server.events.on('request:start', listen)
+    await r.user.click(screen.getByRole('button', { name: /download my order/i }))
+    const dialog = await screen.findByRole('dialog')
+    // Article data always goes along; there is no box to tick.
+    expect(within(dialog).queryByRole('checkbox')).toBeNull()
+    await r.user.click(within(dialog).getByRole('button', { name: /prepare zip/i }))
+    await waitFor(() => expect(sent).toHaveLength(1))
+    server.events.removeListener('request:start', listen)
+    expect(sent[0]).toMatchObject({ source: 'products', variant: 'web', include_data_csv: true })
+    expect((sent[0] as { product_ids: string[] }).product_ids).toHaveLength(2)
+    expect([...(sent[0] as { article_ids: string[] }).article_ids].sort()).toEqual(['MN-1001-NVY', 'MN-1002-BLK', 'MN-1002-OLV'])
+  })
+
+  it('adds a found order to the selection', async () => {
+    const r = await loginAs('retailer')
+    await screen.findByRole('list', { name: /articles/i })
+    await r.router.navigate({ to: '/ean' })
+    await r.user.click(await screen.findByLabelText(/or paste article numbers/i))
+    await r.user.paste('2000100101018')
+    await r.user.click(screen.getByRole('button', { name: /find my order/i }))
+    await r.user.click(await screen.findByRole('button', { name: /add 1 article to selection/i }))
     expect(await screen.findByText(/1 article added/i)).toBeInTheDocument()
+  })
+
+  it('falls back to the EAN lookup on a node without order lookup', async () => {
+    server.use(http.post('*/admin/api/portal/order-lookup', () => HttpResponse.json({ obx_error: 'not_found', status: 404, title: 'x', type: 'x' }, { status: 404 })))
+    const sent: unknown[] = []
+    const listen = async ({ request }: { request: Request }) => {
+      if (request.url.endsWith('/portal/gtin-lookup')) sent.push(await request.clone().json())
+    }
+    server.events.on('request:start', listen)
+    const r = await loginAs('retailer')
+    await screen.findByRole('list', { name: /articles/i })
+    await r.router.navigate({ to: '/ean' })
+    await r.user.click(await screen.findByLabelText(/or paste article numbers/i))
+    await r.user.paste('2000100101018; 2000100101025\nNKS01219-62')
+    await r.user.click(screen.getByRole('button', { name: /find my order/i }))
+    const ready = await screen.findByRole('list', { name: /ready to download/i })
+    server.events.removeListener('request:start', listen)
+    expect(within(ready).getAllByRole('listitem')).toHaveLength(1)
+    expect(within(screen.getByRole('list', { name: /not recognised/i })).getByText('NKS01219-62')).toBeInTheDocument()
+    expect(sent[0]).toEqual({ gtins: ['2000100101018', '2000100101025', 'NKS01219-62'] })
   })
 
   it('offers the web version first, even when originals are allowed', async () => {
@@ -246,10 +299,10 @@ describe('retailer portal', () => {
     const r = await loginAs('retailer')
     await screen.findByRole('list', { name: /articles/i })
     await r.router.navigate({ to: '/ean' })
-    await r.user.click(await screen.findByLabelText(/^EANs$/))
+    await r.user.click(await screen.findByLabelText(/or paste article numbers/i))
     await r.user.paste('2000100101018')
-    await r.user.click(screen.getByRole('button', { name: /find articles/i }))
-    await r.user.click(await screen.findByRole('button', { name: /download images of these articles/i }))
+    await r.user.click(screen.getByRole('button', { name: /find my order/i }))
+    await r.user.click(await screen.findByRole('button', { name: /download my order/i }))
     const dialog = await screen.findByRole('dialog')
     const versions = within(dialog).getByRole('radiogroup', { name: /file version/i })
     await r.user.click(within(versions).getByRole('radio', { name: /^square$/i }))
@@ -337,6 +390,37 @@ describe('retailer portal', () => {
     } finally {
       URL.createObjectURL = had
     }
+  })
+
+  it('downloads Excel and CSV of the chosen collection only', async () => {
+    const asked: URL[] = []
+    const listen = ({ request }: { request: Request }) => void (request.url.includes('/portal/products/data.csv') && asked.push(new URL(request.url)))
+    const had = URL.createObjectURL
+    URL.createObjectURL = () => 'blob:x'
+    server.events.on('request:start', listen)
+    try {
+      const r = await loginAs('retailer', '/login?redirect=%2F%3Fcollection%3DNocturne')
+      await screen.findByRole('list', { name: /articles/i })
+      await r.user.click(screen.getByRole('button', { name: 'Article data (Excel)' }))
+      await r.user.click(screen.getByRole('button', { name: 'Article data (CSV)' }))
+      await waitFor(() => expect(asked).toHaveLength(2))
+      for (const url of asked) expect(url.searchParams.getAll('collection')).toEqual(['Nocturne'])
+    } finally {
+      server.events.removeListener('request:start', listen)
+      URL.createObjectURL = had
+    }
+  })
+
+  it('links a finished background zip directly, so the browser saves it to disk', async () => {
+    const r = await loginAs('retailer')
+    await screen.findByRole('list', { name: /articles/i })
+    const u = db().users.find((x) => x.role === 'retailer')!
+    db().downloadJobs.unshift({ id: 'job_done', user_id: u.id, status: 'succeeded', source: 'products', variant: 'web', include_data_csv: true, created_at: new Date().toISOString(), finished_at: new Date().toISOString(), expires_at: new Date(Date.now() + 864e5).toISOString(), progress: { done: 4, total: 4 }, file_url: null, bytes: 1024, files: 4, error: null })
+    await r.router.navigate({ to: '/downloads' })
+    const link = await screen.findByRole('link', { name: /^download$/i })
+    expect(link).toHaveAttribute('download')
+    expect(link.getAttribute('href')).toMatch(/\/admin\/api\/portal\/download-jobs\/job_done\/file$/)
+    expect(screen.getByText(/^Order · Web/)).toBeInTheDocument()
   })
 
   it('sends the user to the login page when the session ends', async () => {
