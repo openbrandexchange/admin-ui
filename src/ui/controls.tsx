@@ -199,7 +199,7 @@ export function Segmented<T extends string>({ value, onChange, options, label }:
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
           className={cx(
-            'inline-flex h-full items-center rounded-[calc(var(--radius-control)-4px)] px-2.5 text-xs font-medium whitespace-nowrap transition-[color,background-color,scale] duration-150 active:scale-[0.96] @[30rem]:px-3 @[30rem]:text-sm',
+            'inline-flex h-full items-center rounded-[calc(var(--radius-control)-4px)] px-2.5 text-xs font-medium transition-[color,background-color,scale] duration-150 active:scale-[0.96] @[30rem]:px-3 @[30rem]:text-sm',
             value === o.value ? 'bg-accent text-accent-contrast' : 'text-stone-700 hover:bg-stone-100',
           )}
         >
