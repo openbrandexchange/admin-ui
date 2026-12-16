@@ -1,6 +1,6 @@
 // Download helpers shared by the portal screens: variant choice, one-click downloads with
 // inline errors, and background jobs for large sets.
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
@@ -10,7 +10,7 @@ import { sinceDays, usePref } from '../../lib/prefs'
 import { csvDelimiter } from '../../i18n/languages'
 import { useCreateDownloadJob, useViewer } from '../../queries/portal'
 import type { DownloadJobInput } from '../../api/types'
-import { Button, Checkbox, Segmented } from '../../ui/controls'
+import { Button, Segmented } from '../../ui/controls'
 import { Dialog, ErrorNote } from '../../ui/feedback'
 import { IconDownload } from '../../ui/icons'
 
@@ -126,9 +126,9 @@ export function BackgroundZipDialog({
   const navigate = useNavigate()
   const [variant] = useVariant()
   const viewer = useViewer()
-  const [withCsv, setWithCsv] = useState(true)
   const create = useCreateDownloadJob()
-  const canCsv = !!viewer.data?.permissions.article_data_export
+  // The article data always goes into the zip when the brand allows its export.
+  const withCsv = !!viewer.data?.permissions.article_data_export
   const showLargeShortcut = total !== undefined && total >= LARGE_DOWNLOAD_THRESHOLD && input.source === 'filter' && !input.filter?.updated_since
   const close = () => {
     create.reset()
@@ -145,7 +145,7 @@ export function BackgroundZipDialog({
         ...input,
         filter: { ...input.filter, updated_since: sinceDays(30) },
         variant,
-        include_data_csv: canCsv && withCsv,
+        include_data_csv: withCsv,
       },
       { onSuccess: onJobStarted },
     )
@@ -161,7 +161,7 @@ export function BackgroundZipDialog({
           <Button
             variant="primary"
             loading={create.isPending}
-            onClick={() => create.mutate({ ...input, variant, include_data_csv: canCsv && withCsv }, { onSuccess: onJobStarted })}
+            onClick={() => create.mutate({ ...input, variant, include_data_csv: withCsv }, { onSuccess: onJobStarted })}
           >
             {t('portal.jobs.start')}
           </Button>
@@ -182,7 +182,6 @@ export function BackgroundZipDialog({
         <VariantPicker />
         <VariantHelp />
       </div>
-      {canCsv && <Checkbox label={t('portal.jobs.includeCsv')} checked={withCsv} onChange={(e) => setWithCsv(e.target.checked)} />}
       <ErrorNote error={create.error} />
     </Dialog>
   )

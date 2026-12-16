@@ -11,6 +11,7 @@ import materialsVocab from '../src/mock/fixtures/vocabularies/materials.json'
 import partsVocab from '../src/mock/fixtures/vocabularies/parts.json'
 import qualifiersVocab from '../src/mock/fixtures/vocabularies/qualifiers.json'
 import { formatCertifications, formatFeature, formatFootwear, labelWarnings, measurementsFrom, parseCertifications, parseFeature, parseFootwear } from '../src/lib/article'
+import { previewBackHref } from '../src/shell/PortalShell'
 import { canonicalLanguageTag, defaultVariantId, gtinValid, splitCodes, passwordProblem, slugify, urlProblem, withScheme } from '../src/lib/validate'
 import { accentVars, contrast, parseHex } from '../src/lib/accent'
 import { countryLanguage } from '../src/lib/countries'
@@ -237,7 +238,8 @@ describe('codes and validation', () => {
     expect(gtinValid('2000100101019')).toBe(false)
     expect(gtinValid('123')).toBe(false)
   })
-  it('splits pasted EAN lists on anything that is not a digit', () => expect(splitCodes('2000100101018\n2000100101025; 2000100101032,x')).toEqual(['2000100101018', '2000100101025', '2000100101032']))
+  it('splits a pasted order into whole codes, article numbers included', () =>
+    expect(splitCodes('2000100101018\n2000100101025; 2000100101032,"NKS01219-62"\tMN-1001 | 2000100101018')).toEqual(['2000100101018', '2000100101025', '2000100101032', 'NKS01219-62', 'MN-1001']))
   it('enforces 10–72 character passwords', () => {
     expect(passwordProblem('short')).toBe('validate.passwordShort')
     expect(passwordProblem('a'.repeat(73))).toBe('validate.passwordLong')
@@ -355,5 +357,16 @@ describe('variant ids and language tags (spec 0.3)', () => {
   it('keeps only extension members', () => {
     expect(extensionsOf({ name: 'x', 'x-acme-erp': { id: 7 }, 'x-bad': 1 })).toEqual({ 'x-acme-erp': { id: 7 } })
     expect(extensionsOf({ name: 'x' })).toBeUndefined()
+  })
+})
+
+describe('preview banner: way back', () => {
+  const origin = 'https://brand.example'
+  it('sends an admin to the brand admin (the link, not an address)', () => expect(previewBackHref(true, '', '/', origin)).toBeNull())
+  it('sends a host app back to the page that opened the preview', () => expect(previewBackHref(false, 'https://brand.example/app/products?x=1', '/obx-portal/', origin)).toBe('https://brand.example/app/products?x=1'))
+  it('uses the delivery screen of a host app under /obx-portal/ without a referrer', () => expect(previewBackHref(false, '', '/obx-portal/', origin)).toBe('/app/leveren'))
+  it('never links back into the portal itself or to another site', () => {
+    expect(previewBackHref(false, 'https://brand.example/obx-portal/catalog', '/obx-portal/', origin)).toBe('/app/leveren')
+    expect(previewBackHref(false, 'https://elsewhere.example/', '/', origin)).toBeNull()
   })
 })

@@ -230,14 +230,14 @@ const PORTAL: Screen[] = [
     },
   },
   { path: './selection', name: 'selection with an article' },
-  { path: './ean', name: 'EAN list' },
+  { path: './ean', name: 'order' },
   {
     path: './ean',
-    name: 'EAN list with results',
+    name: 'order with results',
     prepare: async (page) => {
-      await page.getByLabel('EANs', { exact: true }).fill('2000100101018\n123')
-      await page.getByRole('button', { name: 'Find articles' }).click()
-      await page.getByRole('button', { name: /download images of these articles/i }).waitFor()
+      await page.getByLabel('Or paste article numbers, style numbers or EANs').fill('2000100101018\nNKS01219-62')
+      await page.getByRole('button', { name: 'Find my order' }).click()
+      await page.getByRole('button', { name: 'Download my order' }).waitFor()
     },
   },
   { path: './downloads', name: 'downloads' },

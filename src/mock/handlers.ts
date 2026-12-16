@@ -1470,6 +1470,65 @@ export const handlers = [
       return HttpResponse.json({ results, products: [...productIds].map((id) => productDetail(d, d.products.find((x) => x.id === id)!, u)) })
     }),
   ),
+  // An order (pasted codes or a CSV file): EANs, style numbers and article numbers (style-colour).
+  // Known with photos = ready (per ordered colour); known without photos yet = coming soon,
+  // with the collection they come with; anything else = unknown.
+  http.post(
+    `${API}/portal/order-lookup`,
+    route(async ({ request, d }) => {
+      const u = me(d)
+      const multipart = (request.headers.get('Content-Type') ?? '').startsWith('multipart/')
+      const parts = multipart ? await multipartText(request) : { text: (await body<{ text?: string }>(request)).text ?? '' }
+      const codes = [...new Set(`${parts.text ?? ''}\n${parts.file ?? ''}`.split(/[\s,;|]+/).map((c) => c.replace(/^["']+|["']+$/g, '')).filter(Boolean))]
+      if (codes.length > 2000) throw stop(400, 'limit_exceeded', 'At most 2000 codes.')
+      const grant = grantBrandIds(d, u)
+      const known = (p: Rec) => {
+        if (!grant) return true
+        const b = brandByKey(d, p.data.brand_external_id)
+        return !!b && grant.has(b.id)
+      }
+      const ready = new Map<string, { product_id: string; article_id: string; style_number: string; name: unknown; color_code: string; color_name: string | null; thumb_url: string | null; image_count: number; inputs: string[] }>()
+      const comingSoon: { input: string; style_number: string; name: unknown; color_name: string | null; collection: string | null }[] = []
+      const unknown: { input: string }[] = []
+      for (const input of codes) {
+        const gtin = /^\d{8,14}$/.test(input) ? input.padStart(14, '0') : null
+        const v = gtin ? d.variants.find((x) => x.data.gtin && String(x.data.gtin).padStart(14, '0') === gtin) : undefined
+        const byStyle = (style: string) => d.products.find((x) => x.data.style_number.toLowerCase() === style.toLowerCase())
+        let p = v ? d.products.find((x) => x.external_id === v.data.product_external_id) : byStyle(input)
+        let colours: string[] = v ? [String((v.data.color as { code?: string }).code)] : []
+        if (!p && !v) {
+          const at = input.lastIndexOf('-')
+          p = at > 0 ? byStyle(input.slice(0, at)) : undefined
+          if (p) colours = [input.slice(at + 1).toUpperCase()]
+        }
+        if (!p || !known(p)) {
+          unknown.push({ input })
+          continue
+        }
+        const detail = productDetail(d, p, u)
+        if (!colours.length) colours = [...new Set(detail.variants.map((x) => x.color.code))]
+        for (const code of colours) {
+          const colour = d.variants.find((x) => x.data.product_external_id === p.external_id && (x.data.color as { code?: string }).code === code)
+          if (!colour) {
+            unknown.push({ input })
+            continue
+          }
+          const assets = productVisible(d, p, grant) ? detail.assets.filter((a) => a.color_code === code) : []
+          const colorName = (colour.data.color as { name?: Record<string, string> }).name
+          const colourLabel = colorName ? (colorName.en ?? Object.values(colorName)[0] ?? null) : null
+          if (!assets.length) {
+            comingSoon.push({ input, style_number: p.data.style_number, name: p.data.name, color_name: colourLabel, collection: (p.data.collection as string | undefined) ?? null })
+            continue
+          }
+          const id = `${p.data.style_number}-${code}`
+          const line = ready.get(id) ?? { product_id: p.id, article_id: id, style_number: p.data.style_number, name: p.data.name, color_code: code, color_name: colourLabel, thumb_url: assets[0].renditions.thumb.url, image_count: assets.length, inputs: [] as string[] }
+          line.inputs.push(input)
+          ready.set(id, line)
+        }
+      }
+      return HttpResponse.json({ ready: [...ready.values()], coming_soon: comingSoon, unknown })
+    }),
+  ),
   http.get(
     `${API}/portal/selection`,
     route(({ d }) => {

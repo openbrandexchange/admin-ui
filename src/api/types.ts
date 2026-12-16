@@ -108,7 +108,43 @@ export type FacetValue = S['FacetValue'] & WithHex & WithCollectionShowcase
 export type Facets = { [K in keyof S['Facets']]: FacetValue[] }
 export type Selection = S['Selection']
 export type DownloadJob = S['DownloadJob']
-export type DownloadJobInput = S['DownloadJobInput']
+/**
+ * `article_ids` (additive): the ordered colours (style + colour) of the products, so a zip of an
+ * order holds only those colours. A node that does not know them downloads the whole products.
+ */
+export type DownloadJobInput = S['DownloadJobInput'] & { article_ids?: string[] }
+/**
+ * `POST /admin/api/portal/order-lookup` (additive to spec 0.3.1): an order as pasted text
+ * (`{ text }`) or as a file (multipart `file`: PDF, Excel or CSV), sorted into what can be
+ * downloaded now, what the brand knows but has no photos of yet, and what it does not know.
+ * Nodes without it answer 404; the UI then uses `gtin-lookup`.
+ */
+export interface OrderLookupReady {
+  product_id: string
+  /** The ordered colour (style + colour), sent back as `article_ids` of a download job. */
+  article_id?: string | null
+  style_number: string
+  name?: LocalizedText | null
+  color_code?: string | null
+  color_name?: string | LocalizedText | null
+  thumb_url?: string | null
+  image_count?: number | null
+  /** The codes of the order that point here. */
+  inputs?: string[]
+}
+export interface OrderLookupComingSoon {
+  input: string
+  style_number?: string | null
+  name?: LocalizedText | null
+  color_name?: string | LocalizedText | null
+  /** The drop or collection the photos come with. */
+  collection?: string | null
+}
+export interface OrderLookupResult {
+  ready: OrderLookupReady[]
+  coming_soon: OrderLookupComingSoon[]
+  unknown: { input: string }[]
+}
 export type GtinLookupResult = S['GtinLookupResult']
 export type Brand = S['Brand']
 export type Product = S['Product']

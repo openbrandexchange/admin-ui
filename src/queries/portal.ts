@@ -1,7 +1,8 @@
 // Retailer portal server state. Admins get the same data as a preview.
 import { infiniteQueryOptions, keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ApiError, api, req } from '../api/client'
-import type { DownloadJobInput, PortalFilter, PortalViewer, ProductDetail, Selection } from '../api/types'
+import { ApiError, api, rawRequest, req } from '../api/client'
+import { splitCodes } from '../lib/validate'
+import type { DownloadJobInput, GtinLookupResult, Problem, OrderLookupResult, PortalFilter, PortalViewer, ProductDetail, Selection } from '../api/types'
 
 export const PAGE_SIZE = 48
 
@@ -128,10 +129,57 @@ export function useClearSelection() {
 
 // ---------------------------------------------------------------- EAN list
 
-export function useGtinLookup() {
-  return useMutation({
-    mutationFn: (text: string) => req(() => api.POST('/admin/api/portal/gtin-lookup', { body: { text } })),
+/** The EAN-only answer of a node without order-lookup, in the order-lookup's three groups. */
+export function fromGtinLookup(r: GtinLookupResult): OrderLookupResult {
+  const ready = r.products.map((p) => {
+    const assets = (p as ProductDetail).assets ?? []
+    return {
+      product_id: p.id,
+      style_number: p.style_number,
+      name: p.name,
+      thumb_url: assets[0]?.renditions.thumb.url ?? null,
+      image_count: assets.length,
+      inputs: r.results.filter((x) => x.product_id === p.id).map((x) => x.input),
+    }
   })
+  return { ready, coming_soon: [], unknown: r.results.filter((x) => x.status !== 'matched').map((x) => ({ input: x.input })) }
+}
+
+const ORDER_FILE = /\.(pdf|xlsx|xls|csv|txt)$/i
+
+/**
+ * Look up an order: pasted codes or a dropped file. Nodes without `order-lookup` (404) get the
+ * codes through `gtin-lookup` as a list, so an article number is never cut into digit chunks;
+ * a CSV or text file is read here for them, a PDF or workbook needs the node.
+ */
+export async function lookupOrder({ text, file }: { text: string; file?: File | null }): Promise<OrderLookupResult> {
+  let body: FormData | string
+  if (file) {
+    const form = new FormData()
+    form.append('file', file, file.name)
+    if (text.trim()) form.append('text', text)
+    body = form
+  } else body = JSON.stringify({ text })
+  try {
+    const res = await rawRequest('POST', '/admin/api/portal/order-lookup', { body, contentType: file ? undefined : 'application/json', headers: { Accept: 'application/json' } })
+    const r = (await res.json()) as Partial<OrderLookupResult>
+    return { ready: r.ready ?? [], coming_soon: r.coming_soon ?? [], unknown: r.unknown ?? [] }
+  } catch (e) {
+    if (!(e instanceof ApiError) || (e.status !== 404 && e.status !== 405)) throw e
+  }
+  let all = text
+  if (file) {
+    if (!/\.(csv|txt)$/i.test(file.name)) throw new ApiError(415, { obx_error: 'unsupported_media_type', status: 415, title: 'Unsupported Media Type' } as Problem)
+    all += '\n' + (await file.text())
+  }
+  const gtins = splitCodes(all)
+  return fromGtinLookup(await req(() => api.POST('/admin/api/portal/gtin-lookup', { body: { gtins } })))
+}
+
+export const isOrderFile = (f: File) => ORDER_FILE.test(f.name)
+
+export function useOrderLookup() {
+  return useMutation({ mutationFn: lookupOrder })
 }
 
 // ---------------------------------------------------------------- background downloads

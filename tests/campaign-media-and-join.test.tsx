@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryHistory, createRootRoute, createRoute, createRouter, Outlet, RouterProvider } from '@tanstack/react-router'
@@ -104,6 +104,49 @@ describe('CollectionMediaSection', () => {
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
     const video = document.querySelector('dialog video, [role="dialog"] video')
     expect(video).toHaveAttribute('src', '/media/film.mp4')
+  })
+
+  it('counts the campaign, links the campaign zip and opens every item in the gallery', async () => {
+    const user = userEvent.setup()
+    const stills = Array.from({ length: 9 }, (_, i) => ({ id: `still-${i + 1}`, kind: 'still', title: `Look ${i + 1}`, url: `/media/still${i + 1}.jpg`, download_url: `/media/still${i + 1}-dl.jpg` }))
+    const reels = Array.from({ length: 3 }, (_, i) => ({ id: `reel-${i + 1}`, kind: 'reel', title: `Reel ${i + 1}`, url: `/media/reel${i + 1}.mp4`, poster_url: `/media/reel${i + 1}.jpg` }))
+    server.use(
+      http.get('/admin/api/portal/collections/:collection/media', () =>
+        HttpResponse.json({ items: [{ id: 'film-1', kind: 'film', title: 'The film', url: '/media/film.mp4', poster_url: '/media/film.jpg' }, ...reels, ...stills] }),
+      ),
+    )
+    renderCollectionMedia('SS27 Drop 1')
+
+    expect(await screen.findByRole('heading', { name: 'Campaign · 9 images · 1 film · 3 reels' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Download campaign' }).getAttribute('href')).toMatch(/\/admin\/api\/portal\/collections\/SS27%20Drop%201\/media\/zip$/)
+    // The row: the film, three reels, six stills and a "+3" tile for the rest.
+    expect(screen.getByRole('button', { name: 'Look 6' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Look 7' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'View all (9)' })).toHaveTextContent('+3')
+
+    await user.click(screen.getByRole('button', { name: 'View all' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent('1 / 13')
+    await user.keyboard('{ArrowLeft}')
+    expect(dialog).toHaveTextContent('Look 9')
+    expect(dialog).toHaveTextContent('13 / 13')
+    expect(within(dialog).getByRole('link', { name: 'Download' })).toHaveAttribute('href', '/media/still9-dl.jpg')
+    await user.keyboard('{ArrowRight}')
+    expect(dialog).toHaveTextContent('1 / 13')
+  })
+
+  it('opens the gallery at the first hidden still from the "+N" tile', async () => {
+    const user = userEvent.setup()
+    server.use(
+      http.get('/admin/api/portal/collections/:collection/media', () =>
+        HttpResponse.json({ items: Array.from({ length: 8 }, (_, i) => ({ id: `s${i}`, kind: 'still', title: `Look ${i + 1}`, url: `/s${i}.jpg` })) }),
+      ),
+    )
+    renderCollectionMedia('SS27 Drop 1')
+    await user.click(await screen.findByRole('button', { name: 'View all (8)' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent('Look 7')
+    expect(dialog).toHaveTextContent('7 / 8')
   })
 
   it('renders nothing when the endpoint returns 404', async () => {

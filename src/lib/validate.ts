@@ -49,9 +49,15 @@ export function slugify(name: string): string {
     .slice(0, 200)
 }
 
-/** Split pasted EAN/GTIN text on anything that is not a digit (same rule as the node). */
+/**
+ * Split a pasted order into codes: EANs, style numbers and article numbers ("NKS01219-62").
+ * Codes are separated by white space, commas, semicolons or pipes; a code keeps its letters,
+ * dashes, dots and slashes (splitting on every non-digit cut "NKS01219-62" into "01219" and
+ * "62"). Quotes from a spreadsheet are dropped, a repeated code counts once.
+ */
 export function splitCodes(text: string): string[] {
-  return text.split(/[^0-9]+/).filter(Boolean)
+  const codes = text.split(/[\s,;|]+/).map((c) => c.replace(/^["'(]+|["').:]+$/g, '')).filter(Boolean)
+  return [...new Set(codes)]
 }
 
 /** GS1 check digit (mod 10) for GTIN-8/12/13/14. */

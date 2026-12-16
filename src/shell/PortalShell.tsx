@@ -34,6 +34,40 @@ function Count({ n }: { n: number }) {
   )
 }
 
+/**
+ * Where "Back" leads from the preview banner. An admin goes to the brand admin; anyone else would
+ * be sent from /admin straight back to the portal, so they go back to the page that opened the
+ * preview (a host app on the same site), or to the host app's delivery screen when the portal is
+ * mounted under /obx-portal/ (Photopilot), or the link is left out.
+ */
+export function previewBackHref(isAdmin: boolean, referrer: string, base: string, origin: string): string | null {
+  if (isAdmin) return null
+  try {
+    const from = new URL(referrer)
+    if (from.origin === origin && !from.pathname.startsWith(base)) return from.href
+  } catch {
+    /* no referrer */
+  }
+  return base.startsWith('/obx-portal') ? '/app/leveren' : null
+}
+
+function PreviewBack({ isAdmin }: { isAdmin: boolean }) {
+  const { t } = useTranslation()
+  const cls = 'font-semibold underline underline-offset-2'
+  if (isAdmin)
+    return (
+      <Link to="/admin" className={cls}>
+        {t('portal.preview.back')}
+      </Link>
+    )
+  const href = previewBackHref(false, document.referrer, new URL(document.baseURI).pathname, location.origin)
+  return href ? (
+    <a href={href} className={cls}>
+      {t('common.back')}
+    </a>
+  ) : null
+}
+
 export function PortalShell() {
   const { t } = useTranslation()
   const viewer = useQuery(viewerQuery)
@@ -81,10 +115,7 @@ export function PortalShell() {
         {!preview && <DemoBanner />}
         {viewer.data?.preview && !preview && (
           <div className="bg-stone-900 px-4 py-2 text-center text-sm text-white" role="status">
-            {t('portal.preview.banner')}{' '}
-            <Link to="/admin" className="font-semibold underline underline-offset-2">
-              {t('portal.preview.back')}
-            </Link>
+            {t('portal.preview.banner')} <PreviewBack isAdmin={session.data?.user?.role === 'admin'} />
           </div>
         )}
         <Header className="sticky top-0 z-20 border-b border-stone-200 bg-white/92 backdrop-blur-md">

@@ -59,22 +59,35 @@ test.describe('retailer', () => {
     await expectNoSideways(page)
   })
 
-  test('pastes an EAN list and prepares a background zip', async ({ page }) => {
+  test('pastes an order and prepares a background zip of exactly the ordered colours', async ({ page }) => {
     await logIn(page, buyer)
     await page.goto('./ean')
-    await page.getByLabel('EANs').fill('2000100101018; 2000100101025\n1234567890128 42')
-    await expect(page.getByText('4 codes recognised')).toBeVisible()
-    await page.getByRole('button', { name: 'Find articles' }).click()
-    await expect(page.getByText('2 found')).toBeVisible()
-    await expect(page.getByText('1 not found')).toBeVisible()
-    await expect(page.getByText('1 not a valid code')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Download your order', level: 1 })).toBeVisible()
+    await page.getByLabel('Or paste article numbers, style numbers or EANs').fill('MN-1001-NVY; 2000100101025\nNKS01219-62')
+    await expect(page.getByText('3 codes recognised')).toBeVisible()
+    await page.getByRole('button', { name: 'Find my order' }).click()
+    await expect(page.getByRole('list', { name: 'Ready to download' }).getByRole('listitem')).toHaveCount(1)
+    await expect(page.getByRole('list', { name: 'Not recognised' })).toHaveText('NKS01219-62')
 
-    await page.getByRole('button', { name: 'Download images of these articles' }).click()
+    await page.getByRole('button', { name: 'Download my order' }).click()
     const dialog = page.getByRole('dialog')
+    const job = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/portal/download-jobs'))
     await dialog.getByRole('button', { name: 'Prepare zip' }).click()
+    expect((await job).postDataJSON()).toMatchObject({ source: 'products', article_ids: ['MN-1001-NVY'] })
     await expect(page.getByRole('heading', { name: 'Downloads', level: 1 })).toBeVisible()
     await expect(page.getByRole('main').getByRole('listitem').first()).toBeVisible()
     await expectNoSideways(page)
+  })
+
+  test('drops an order file on the order page', async ({ page }) => {
+    await logIn(page, buyer)
+    await page.goto('./ean')
+    await page.locator('input[type=file]').setInputFiles({ name: 'order.csv', mimeType: 'text/csv', buffer: Buffer.from('article;qty\nMN-1002-BLK;4\nMN-1003;2\n') })
+    await expect(page.getByText('order.csv')).toBeVisible()
+    await page.getByRole('button', { name: 'Find my order' }).click()
+    // MN-1002 black and MN-1003 in its three colours; the header row is not an article.
+    await expect(page.getByRole('list', { name: 'Ready to download' }).getByRole('listitem')).toHaveCount(4)
+    await expect(page.getByRole('list', { name: 'Not recognised' })).toContainText('article')
   })
 
   test('creates an API key for its software, shown once', async ({ page }) => {
