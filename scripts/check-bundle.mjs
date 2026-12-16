@@ -16,7 +16,9 @@ const BUDGET = {
   // files per language, loaded only with the editor.
   locale: 27 * KB,
   css: 14 * KB,
-  firstLoad: 200 * KB, // entry + css + one language: what a visitor downloads before the first screen
+  // entry + css + one language: what a visitor downloads before the first screen.
+  // Bumped from 200 kB to 205 kB for the i18next 26 security upgrade (GHSA-6jcc-5g8w-32mx, +2.1 kB gzip).
+  firstLoad: 205 * KB,
 }
 
 const dist = resolve(process.argv[2] ?? 'dist')

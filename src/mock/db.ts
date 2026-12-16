@@ -100,7 +100,7 @@ function baseSettings(): MockDb['settings'] {
   return {
     company: { name: 'MAISON NOOR Group', website: 'https://maison-noor.example', contact_email: 'trade@maison-noor.example', country: 'NL' },
     branding: { display_name: 'MAISON NOOR', logo_url: null, accent_color: '#1f4e5f', welcome_text: { en: 'Final product images and article data for MAISON NOOR retailers.', nl: 'Definitieve productbeelden en artikeldata voor MAISON NOOR-retailers.' } },
-    portal: { access_requests_enabled: true, allow_original_download: true, allow_article_data_export: true, retailer_api_self_service: true, languages: ['nl', 'en'], default_language: 'nl' },
+    portal: { access_requests_enabled: true, allow_original_download: true, allow_article_data_export: true, retailer_api_self_service: true, hold_new_collections: false, languages: ['nl', 'en'], default_language: 'nl' },
     defaults: { rights: { license: 'retailer-use', channels: ['webshop', 'marketplace', 'social'], territories: null }, ingest_status: 'published' },
     node: {
       public_url: origin,

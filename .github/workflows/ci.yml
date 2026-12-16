@@ -105,10 +105,17 @@ jobs:
           else
             echo "::notice::openbrandexchange/spec is private and OBX_READ_TOKEN is not set; the API-type and glossary check against the spec is skipped."
           fi
+      - name: Read pinned spec revision
+        id: spec-rev
+        if: env.OBX_ACCESS == 'yes'
+        run: |
+          SHA="$(tr -d '[:space:]' < .spec-rev)"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7
         if: env.OBX_ACCESS == 'yes'
         with:
           repository: openbrandexchange/spec
+          ref: ${{ steps.spec-rev.outputs.sha }}
           path: spec
           token: ${{ secrets.OBX_READ_TOKEN || github.token }}
       - uses: oven-sh/setup-bun@v2

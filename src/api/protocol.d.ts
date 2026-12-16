@@ -185,6 +185,95 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/obx/v1/collections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Released collections visible to the caller (capability `collections`)
+         * @description Every released collection of a visible brand, newest `released_at` first, then by `id`.
+         *     Held collections are never listed. Not paginated (a node has few collections);
+         *     a node MAY answer at most 1000. Proposal 0006.
+         */
+        get: operations["listCollections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/obx/v1/collections/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One released collection
+         * @description A held collection, or one of a brand outside the grant, is `404 not_found`.
+         */
+        get: operations["getCollection"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/obx/v1/collections/{id}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Documents of a released collection (capability `documents`, proposal 0009)
+         * @description Every document the caller may read: one entry per kind, language and price level, each
+         *     with a fresh URL. A price level the caller may not get is not listed (`wholesale` never for an API client). Held collections
+         *     and collections outside the grant are `404`.
+         */
+        get: operations["listCollectionDocuments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/obx/v1/collections/{id}/documents/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The document's bytes (PDF)
+         * @description Authorised by Bearer token (scope catalog:read), by the signature of a `Document.url`, or
+         *     (wholesale, on a node with `portal`) by the portal session of a signed-in retailer user.
+         *     Only the products and colours visible to the caller appear in it. `prices=wholesale`
+         *     is only for a logged-in retailer the brand allows: an API client, or a retailer the brand
+         *     does not allow, gets `403 forbidden`. Responses carry
+         *     `Cache-Control: private` (`no-store` for wholesale) and `Content-Disposition: attachment`.
+         */
+        get: operations["getCollectionDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/obx/v1/products": {
         parameters: {
             query?: never;
@@ -267,7 +356,7 @@ export interface paths {
         };
         /**
          * One asset (fresh rendition URLs)
-         * @description Use this to refresh expired signed rendition URLs.
+         * @description Use this to refresh expired signed rendition URLs. Signing again changes only `url` and `url_expires_at`; `sha256` is the cache key.
          */
         get: operations["getAsset"];
         put?: never;
@@ -573,7 +662,7 @@ export interface components {
             };
             access_requests_url?: components["schemas"]["Url"] | null;
             ingest_url?: components["schemas"]["Url"] | null;
-            /** @description Supported optional features. Defined: changes, products, by_gtin, renditions, exports, webhooks, usage, access_requests, ingest, ingest.server_renditions, portal. Unknown values MUST be ignored. */
+            /** @description Supported optional features. Defined: changes, products, by_gtin, renditions, exports, webhooks, usage, access_requests, ingest, ingest.server_renditions, ingest.direct_upload, portal, collections, collections.scheduled_release. Unknown values MUST be ignored. */
             capabilities: string[];
             /** @description Published brands (public). */
             brands: ({
@@ -585,6 +674,8 @@ export interface components {
             })[];
             /** @description Languages the content is offered in, first = default. */
             languages: components["schemas"]["LanguageTag"][];
+            /** @description Capability `language_selection` (protocol.md §2.3): every language `lang` can select, the content `languages` first in their order, then languages the node only has term names for (materials, care). Present when the node offers `language_selection`. */
+            selectable_languages?: components["schemas"]["LanguageTag"][];
             limits: {
                 changes_page_max: number;
                 products_page_max: number;
@@ -600,7 +691,7 @@ export interface components {
          * @description Machine-readable OBX error code (see docs/protocol.md#errors). Clients MUST treat unknown codes by HTTP status.
          * @enum {string}
          */
-        ErrorCode: "invalid_request" | "validation_failed" | "unauthorized" | "invalid_token" | "access_revoked" | "insufficient_scope" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "precondition_failed" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "limit_exceeded" | "cursor_invalid" | "cursor_expired" | "export_expired" | "original_not_allowed" | "invalid_gtin" | "gtin_conflict" | "position_conflict" | "checksum_mismatch" | "blob_missing" | "upload_incomplete" | "unknown_parent" | "files_missing" | "import_invalid" | "mass_unpublish_refused" | "workbook_invalid" | "workbook_unsafe" | "workbook_sheet_missing" | "workbook_too_large" | "unsafe_url" | "idempotency_key_reused" | "csrf_failed" | "invalid_credentials" | "account_blocked" | "setup_required" | "setup_completed" | "invite_invalid" | "not_implemented" | "internal_error" | "service_unavailable";
+        ErrorCode: "invalid_request" | "validation_failed" | "unauthorized" | "invalid_token" | "access_revoked" | "insufficient_scope" | "forbidden" | "url_expired" | "not_found" | "method_not_allowed" | "conflict" | "precondition_failed" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "limit_exceeded" | "cursor_invalid" | "cursor_expired" | "export_expired" | "original_not_allowed" | "invalid_gtin" | "gtin_conflict" | "position_conflict" | "checksum_mismatch" | "blob_missing" | "upload_incomplete" | "unknown_parent" | "files_missing" | "import_invalid" | "mass_unpublish_refused" | "workbook_invalid" | "workbook_unsafe" | "workbook_sheet_missing" | "workbook_too_large" | "unsafe_url" | "idempotency_key_reused" | "csrf_failed" | "invalid_credentials" | "account_blocked" | "setup_required" | "setup_completed" | "invite_invalid" | "not_implemented" | "internal_error" | "service_unavailable";
         /**
          * Problem
          * @description application/problem+json (RFC 9457) error body. Exception: the OAuth2 token endpoint uses RFC 6749 error JSON.
@@ -747,6 +838,10 @@ export interface components {
          * @example MN-1001
          */
         ExternalId: string;
+        /** @description Language selection (protocol.md §2.3, proposal 0010): the localised fields of this object that are served in another language than the selected one. Key = JSON Pointer (RFC 6901) relative to this object (`/name`, `/materials/0/fibers/0/material/name`, `/color/name`); value = the tag the field is served in. Empty object when every field is in the selected language. Present only in responses with a language selection. */
+        LanguageFallbacks: {
+            [key: string]: components["schemas"]["LanguageTag"];
+        };
         /**
          * Brand
          * @description A brand (label) published by this node. One node (one brand company) may publish several brands.
@@ -759,6 +854,26 @@ export interface components {
             logo_url?: components["schemas"]["Url"] | null;
             website?: components["schemas"]["Url"] | null;
             description?: components["schemas"]["LocalizedText"] | null;
+            updated_at: components["schemas"]["DateTime"];
+            /** @description Only present when the request selected a language (`lang` or `Accept-Language`, protocol.md §2.3): which localised fields of this object fell back to another language. Pointers into nested variants and assets are in their own objects. */
+            language_fallbacks?: components["schemas"]["LanguageFallbacks"];
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * Collection
+         * @description A released collection (drop) of one brand. Membership is per colour and by id: the variants (and the assets of their colour) whose effective `collection_id` is this `id`. Only released collections are visible; a held collection does not exist for retailers (proposal 0006).
+         */
+        Collection: {
+            id: components["schemas"]["Id"];
+            external_id: components["schemas"]["ExternalId"];
+            brand_id: components["schemas"]["Id"];
+            /** @description Display name. Unique per brand and season among records; membership never goes by name. */
+            name: string;
+            /** @description Informative; the same name may be reused in another season. */
+            season: string | null;
+            /** @description When the collection became visible: the scheduled `release_at`, or the time of the write that released it. */
+            released_at: components["schemas"]["DateTime"];
             updated_at: components["schemas"]["DateTime"];
         } & {
             [key: string]: unknown;
@@ -985,6 +1100,8 @@ export interface components {
             /** @description The brand's article/SKU number for this variant. */
             sku?: string | null;
             color: components["schemas"]["Color"];
+            /** @description Proposal 0006 (optional member): the id of the released collection of this variant's colour, or null. */
+            collection_id?: components["schemas"]["Id"] | null;
             /** @description Size label, e.g. 'M', '42', '32/34', 'ONE SIZE'. */
             size?: string | null;
             /** @description Second size where one exists, e.g. the length of jeans (size 32, size_length 34) or the cup of a bra (size 75, size_length B). */
@@ -993,6 +1110,8 @@ export interface components {
             size_system?: string | null;
             measurements?: components["schemas"]["Measurements"] | null;
             updated_at: components["schemas"]["DateTime"];
+            /** @description Only present when the request selected a language (`lang` or `Accept-Language`, protocol.md §2.3): which localised fields of this object fell back to another language. Pointers into nested variants and assets are in their own objects. */
+            language_fallbacks?: components["schemas"]["LanguageFallbacks"];
         } & {
             [key: string]: unknown;
         };
@@ -1071,8 +1190,9 @@ export interface components {
          */
         Rendition: {
             name: components["schemas"]["RenditionName"];
-            /** @description Download URL. Either short-lived signed (usable without Authorization until url_expires_at) or requiring the Bearer token. Never a permanent public URL. Clients MUST treat it as opaque. */
+            /** @description Download URL. Either short-lived signed (usable without Authorization until url_expires_at; it MAY be on another host, such as object storage or a CDN) or requiring the Bearer token. Never a permanent public URL. Clients MUST treat it as opaque, MUST NOT keep it past url_expires_at and MUST NOT use it as a cache key: the URL changes with every signature, `sha256` does not (protocol.md §5.5.1). */
             url: components["schemas"]["Url"];
+            /** @description When a signed `url` stops working; null when the URL requires the Bearer token. At least 5 minutes after the response that carried it. */
             url_expires_at?: components["schemas"]["DateTime"] | null;
             /**
              * @description Media type. 'original' keeps the uploaded type; web/square/thumb are image/jpeg.
@@ -1082,6 +1202,7 @@ export interface components {
             width: number;
             height: number;
             bytes: number;
+            /** @description sha256 of the rendition's bytes: its cache key. Stays the same when the URL is signed again; changes exactly when the bytes change. */
             sha256: components["schemas"]["Sha256"];
         } & {
             [key: string]: unknown;
@@ -1136,6 +1257,8 @@ export interface components {
                 [key: string]: unknown;
             };
             updated_at: components["schemas"]["DateTime"];
+            /** @description Only present when the request selected a language (`lang` or `Accept-Language`, protocol.md §2.3): which localised fields of this object fell back to another language. Pointers into nested variants and assets are in their own objects. */
+            language_fallbacks?: components["schemas"]["LanguageFallbacks"];
         } & {
             [key: string]: unknown;
         };
@@ -1161,8 +1284,10 @@ export interface components {
             target_group?: string | null;
             /** @description Season label as used by the brand, e.g. SS26, AW26, NOS. */
             season?: string | null;
-            /** @description Collection name. */
+            /** @description Collection name (informative). Membership of a released collection is `collection_id`. */
             collection?: string | null;
+            /** @description Proposal 0006 (optional member): the id of the released collection the product's own colours belong to, or null. A variant's `collection_id` can differ (membership is per colour). */
+            collection_id?: components["schemas"]["Id"] | null;
             materials?: components["schemas"]["Materials"] | null;
             /** @description Textile products: true when the product contains non-textile parts of animal origin (Reg. (EU) 1007/2011 Art. 12: the label must then say so); false when it does not; null = not stated. */
             contains_animal_origin?: boolean | null;
@@ -1183,6 +1308,8 @@ export interface components {
             variants?: components["schemas"]["Variant"][];
             /** @description Present in product responses (GET /products...), absent in /changes data. Only visible assets, ordered by color_code then position. */
             assets?: components["schemas"]["Asset"][];
+            /** @description Only present when the request selected a language (`lang` or `Accept-Language`, protocol.md §2.3): which localised fields of this object fell back to another language. Pointers into nested variants and assets are in their own objects. */
+            language_fallbacks?: components["schemas"]["LanguageFallbacks"];
         } & {
             [key: string]: unknown;
         };
@@ -1197,9 +1324,9 @@ export interface components {
              * @description Object type. Consumers MUST ignore entries with unknown types.
              * @enum {string}
              */
-            type: "brand" | "product" | "variant" | "asset" | "grant";
+            type: "brand" | "collection" | "product" | "variant" | "asset" | "grant";
             /**
-             * @description upsert: the object is visible to you with this current state. delete: tombstone, the object is no longer visible to you (deleted, unpublished, parent hidden, outside grant, rights expired).
+             * @description upsert: the object is visible to you with this current state. delete: tombstone, the object is no longer visible to you (deleted, unpublished, parent hidden, outside grant, collection held, rights expired).
              * @enum {string}
              */
             op: "upsert" | "delete";
@@ -1209,8 +1336,8 @@ export interface components {
             product_id?: components["schemas"]["Id"] | null;
             /** @description upsert: the object's updated_at. delete: when it stopped being visible. */
             updated_at: components["schemas"]["DateTime"];
-            /** @description Present on upsert (never on delete): the CURRENT representation (Brand, Product without variants/assets, Variant, Asset or Grant according to type). */
-            data?: components["schemas"]["Brand"] | components["schemas"]["Product"] | components["schemas"]["Variant"] | components["schemas"]["Asset"] | components["schemas"]["Grant"];
+            /** @description Present on upsert (never on delete): the CURRENT representation (Brand, Collection, Product without variants/assets, Variant, Asset or Grant according to type). */
+            data?: components["schemas"]["Brand"] | components["schemas"]["Collection"] | components["schemas"]["Product"] | components["schemas"]["Variant"] | components["schemas"]["Asset"] | components["schemas"]["Grant"];
             /** @description Only on type=grant: true when your visible set changed; restart /changes without a cursor (full snapshot) and sweep. */
             resync?: boolean;
         } & {
@@ -1232,6 +1359,41 @@ export interface components {
              * @enum {string}
              */
             phase: "snapshot" | "live";
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * Document
+         * @description A document of a released collection for one caller: a linesheet (every visible style and colour with its sizes, and prices when stated) or a lookbook (editorial pages). Its content is limited to what the caller may see (proposal 0009).
+         */
+        Document: {
+            /**
+             * @description Consumers MUST ignore documents of an unknown kind.
+             * @enum {string}
+             */
+            kind: "linesheet" | "lookbook";
+            collection_id: components["schemas"]["Id"];
+            language: components["schemas"]["LanguageTag"];
+            /**
+             * @description none: no prices. retail: recommended retail prices. wholesale: the caller's own purchase prices; only for a logged-in retailer (a person of a retailer the brand allows, signed in to the portal), never for an API client, never in a document another caller can reach.
+             * @enum {string}
+             */
+            prices: "none" | "retail" | "wholesale";
+            /** @description null when prices is none. */
+            currency: string | null;
+            /** @enum {string} */
+            content_type: "application/pdf";
+            /** @example maison-noor-solstice-linesheet.pdf */
+            filename: string;
+            /** @description Signed short-lived URL or one that needs the Bearer token, as for renditions (protocol.md §5.5; proposal 0007). Wholesale documents: at most 5 minutes. */
+            url: components["schemas"]["Url"];
+            url_expires_at: components["schemas"]["DateTime"] | null;
+            /** @description null when the node renders the document on request. */
+            bytes: number | null;
+            sha256: components["schemas"]["Sha256"] | null;
+            pages: number | null;
+            /** @description Last change of the document's layout or of what it shows to this caller. */
+            updated_at: components["schemas"]["DateTime"];
         } & {
             [key: string]: unknown;
         };
@@ -1275,6 +1437,8 @@ export interface components {
              * @default true
              */
             include_data: boolean;
+            /** @description Capability `language_selection` (protocol.md §2.3): a BCP 47 tag or `universal`; the manifest's objects are written as for `?lang=` on the read endpoints. `null` or absent = every language (as 0.3). */
+            lang?: string | null;
         } & {
             [key: string]: unknown;
         };
@@ -1546,6 +1710,10 @@ export interface components {
         IdPath: components["schemas"]["Id"];
         /** @description The `next_cursor` of the previous page; omit for the first page. Opaque. */
         Cursor: components["schemas"]["Cursor"];
+        /** @description Capability `language_selection` (protocol.md §2.3): one BCP 47 tag (`de`, `de-CH`; case-insensitive, `_` read as `-`) or `universal` (term names `null`, codes only). Every LocalizedText then holds one language: the selected one where the field has it, else a fallback reported in `language_fallbacks`; the response carries `Content-Language`. Wins over `Accept-Language`. Another value is 400 `invalid_request`. Ignored by a node without the capability. */
+        Lang: string;
+        /** @description Used only without `lang` (protocol.md §2.3): the first range (by `q`) that matches one of discovery `selectable_languages` selects that language; when none matches, the response carries every language, as without a selection. */
+        AcceptLanguage: string;
         /** @description Repeating a request with the same key and the same body within 24 h returns the original response (for an export: the same export, also while it runs). The same key with a different body is 409 `idempotency_key_reused`. Supported by every node that offers the endpoint. */
         IdempotencyKey: string;
     };
@@ -1559,6 +1727,8 @@ export interface components {
         "RateLimit-Reset": number;
         /** @description Seconds to wait. */
         "Retry-After": number;
+        /** @description Only with a language selection (protocol.md §2.3): the selected language (for `lang=universal` the default language). */
+        "Content-Language": components["schemas"]["LanguageTag"];
         /** @description Quoted lowercase hex sha256 of the representation. */
         ETag: string;
         /** @description Lowercase hex sha256 of the complete representation (not of a range). */
@@ -1585,7 +1755,9 @@ export type TokenResponse = components['schemas']['TokenResponse'];
 export type Grant = components['schemas']['Grant'];
 export type Cursor = components['schemas']['Cursor'];
 export type ExternalId = components['schemas']['ExternalId'];
+export type LanguageFallbacks = components['schemas']['LanguageFallbacks'];
 export type Brand = components['schemas']['Brand'];
+export type Collection = components['schemas']['Collection'];
 export type Term = components['schemas']['term'];
 export type Materials = components['schemas']['Materials'];
 export type FootwearMaterials = components['schemas']['FootwearMaterials'];
@@ -1609,6 +1781,7 @@ export type Asset = components['schemas']['Asset'];
 export type Product = components['schemas']['Product'];
 export type Change = components['schemas']['Change'];
 export type ChangesPage = components['schemas']['ChangesPage'];
+export type Document = components['schemas']['Document'];
 export type GtinLookupResult = components['schemas']['GtinLookupResult'];
 export type ExportRequest = components['schemas']['ExportRequest'];
 export type Export = components['schemas']['Export'];
@@ -1631,11 +1804,14 @@ export type ResponseTooManyRequests = components['responses']['TooManyRequests']
 export type ResponseNotImplemented = components['responses']['NotImplemented'];
 export type ParameterIdPath = components['parameters']['IdPath'];
 export type ParameterCursor = components['parameters']['Cursor'];
+export type ParameterLang = components['parameters']['Lang'];
+export type ParameterAcceptLanguage = components['parameters']['AcceptLanguage'];
 export type ParameterIdempotencyKey = components['parameters']['IdempotencyKey'];
 export type HeaderRateLimitLimit = components['headers']['RateLimit-Limit'];
 export type HeaderRateLimitRemaining = components['headers']['RateLimit-Remaining'];
 export type HeaderRateLimitReset = components['headers']['RateLimit-Reset'];
 export type HeaderRetryAfter = components['headers']['Retry-After'];
+export type HeaderContentLanguage = components['headers']['Content-Language'];
 export type HeaderETag = components['headers']['ETag'];
 export type HeaderObxContentSha256 = components['headers']['OBX-Content-SHA256'];
 export type $defs = Record<string, never>;
@@ -1806,8 +1982,13 @@ export interface operations {
                 cursor?: components["schemas"]["Cursor"];
                 /** @description Page size, default 100. The node's maximum is `limits.changes_page_max` in discovery (at most 500); a larger value is not an error, the node answers with its maximum (it clamps). Not an integer or below 1 is 400 `invalid_request`. Nodes MAY return fewer. */
                 limit?: number;
+                /** @description Capability `language_selection` (protocol.md §2.3): one BCP 47 tag (`de`, `de-CH`; case-insensitive, `_` read as `-`) or `universal` (term names `null`, codes only). Every LocalizedText then holds one language: the selected one where the field has it, else a fallback reported in `language_fallbacks`; the response carries `Content-Language`. Wins over `Accept-Language`. Another value is 400 `invalid_request`. Ignored by a node without the capability. */
+                lang?: components["parameters"]["Lang"];
             };
-            header?: never;
+            header?: {
+                /** @description Used only without `lang` (protocol.md §2.3): the first range (by `q`) that matches one of discovery `selectable_languages` selects that language; when none matches, the response carries every language, as without a selection. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -1834,8 +2015,14 @@ export interface operations {
     };
     listBrands: {
         parameters: {
-            query?: never;
-            header?: never;
+            query?: {
+                /** @description Capability `language_selection` (protocol.md §2.3): one BCP 47 tag (`de`, `de-CH`; case-insensitive, `_` read as `-`) or `universal` (term names `null`, codes only). Every LocalizedText then holds one language: the selected one where the field has it, else a fallback reported in `language_fallbacks`; the response carries `Content-Language`. Wins over `Accept-Language`. Another value is 400 `invalid_request`. Ignored by a node without the capability. */
+                lang?: components["parameters"]["Lang"];
+            };
+            header?: {
+                /** @description Used only without `lang` (protocol.md §2.3): the first range (by `q`) that matches one of discovery `selectable_languages` selects that language; when none matches, the response carries every language, as without a selection. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -1858,8 +2045,14 @@ export interface operations {
     };
     getBrand: {
         parameters: {
-            query?: never;
-            header?: never;
+            query?: {
+                /** @description Capability `language_selection` (protocol.md §2.3): one BCP 47 tag (`de`, `de-CH`; case-insensitive, `_` read as `-`) or `universal` (term names `null`, codes only). Every LocalizedText then holds one language: the selected one where the field has it, else a fallback reported in `language_fallbacks`; the response carries `Content-Language`. Wins over `Accept-Language`. Another value is 400 `invalid_request`. Ignored by a node without the capability. */
+                lang?: components["parameters"]["Lang"];
+            };
+            header?: {
+                /** @description Used only without `lang` (protocol.md §2.3): the first range (by `q`) that matches one of discovery `selectable_languages` selects that language; when none matches, the response carries every language, as without a selection. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
             path: {
                 id: components["parameters"]["IdPath"];
             };
@@ -1881,6 +2074,121 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
+    listCollections: {
+        parameters: {
+            query?: {
+                brand_id?: components["schemas"]["Id"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Released collections. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Collection"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    getCollection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The collection. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Collection"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    listCollectionDocuments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The caller's documents. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Document"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    getCollectionDocument: {
+        parameters: {
+            query?: {
+                /** @description A content language of the node; default its first. */
+                language?: components["schemas"]["LanguageTag"];
+                prices?: "none" | "retail" | "wholesale";
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["IdPath"];
+                kind: "linesheet" | "lookbook";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF. */
+            200: {
+                headers: {
+                    "OBX-Content-SHA256": components["headers"]["OBX-Content-SHA256"];
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
     listProducts: {
         parameters: {
             query?: {
@@ -1893,8 +2201,13 @@ export interface operations {
                 cursor?: components["parameters"]["Cursor"];
                 /** @description Page size, default 25. The node's maximum is `limits.products_page_max` in discovery (at most 100); a larger value is not an error, the node answers with its maximum (it clamps). Not an integer or below 1 is 400 `invalid_request`. Nodes MAY return fewer. */
                 limit?: number;
+                /** @description Capability `language_selection` (protocol.md §2.3): one BCP 47 tag (`de`, `de-CH`; case-insensitive, `_` read as `-`) or `universal` (term names `null`, codes only). Every LocalizedText then holds one language: the selected one where the field has it, else a fallback reported in `language_fallbacks`; the response carries `Content-Language`. Wins over `Accept-Language`. Another value is 400 `invalid_request`. Ignored by a node without the capability. */
+                lang?: components["parameters"]["Lang"];
             };
-            header?: never;
+            header?: {
+                /** @description Used only without `lang` (protocol.md §2.3): the first range (by `q`) that matches one of discovery `selectable_languages` selects that language; when none matches, the response carries every language, as without a selection. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -1921,8 +2234,14 @@ export interface operations {
     };
     getProduct: {
         parameters: {
-            query?: never;
-            header?: never;
+            query?: {
+                /** @description Capability `language_selection` (protocol.md §2.3): one BCP 47 tag (`de`, `de-CH`; case-insensitive, `_` read as `-`) or `universal` (term names `null`, codes only). Every LocalizedText then holds one language: the selected one where the field has it, else a fallback reported in `language_fallbacks`; the response carries `Content-Language`. Wins over `Accept-Language`. Another value is 400 `invalid_request`. Ignored by a node without the capability. */
+                lang?: components["parameters"]["Lang"];
+            };
+            header?: {
+                /** @description Used only without `lang` (protocol.md §2.3): the first range (by `q`) that matches one of discovery `selectable_languages` selects that language; when none matches, the response carries every language, as without a selection. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
             path: {
                 id: components["parameters"]["IdPath"];
             };
@@ -1934,6 +2253,9 @@ export interface operations {
             200: {
                 headers: {
                     ETag?: string;
+                    "Content-Language": components["headers"]["Content-Language"];
+                    /** @description `Accept-Language` on a node with `language_selection`. */
+                    Vary?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1957,8 +2279,13 @@ export interface operations {
             query: {
                 /** @description Comma-separated codes (max 100). */
                 gtin: string;
+                /** @description Capability `language_selection` (protocol.md §2.3): one BCP 47 tag (`de`, `de-CH`; case-insensitive, `_` read as `-`) or `universal` (term names `null`, codes only). Every LocalizedText then holds one language: the selected one where the field has it, else a fallback reported in `language_fallbacks`; the response carries `Content-Language`. Wins over `Accept-Language`. Another value is 400 `invalid_request`. Ignored by a node without the capability. */
+                lang?: components["parameters"]["Lang"];
             };
-            header?: never;
+            header?: {
+                /** @description Used only without `lang` (protocol.md §2.3): the first range (by `q`) that matches one of discovery `selectable_languages` selects that language; when none matches, the response carries every language, as without a selection. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -1980,8 +2307,14 @@ export interface operations {
     };
     lookupProductsByGtin: {
         parameters: {
-            query?: never;
-            header?: never;
+            query?: {
+                /** @description Capability `language_selection` (protocol.md §2.3): one BCP 47 tag (`de`, `de-CH`; case-insensitive, `_` read as `-`) or `universal` (term names `null`, codes only). Every LocalizedText then holds one language: the selected one where the field has it, else a fallback reported in `language_fallbacks`; the response carries `Content-Language`. Wins over `Accept-Language`. Another value is 400 `invalid_request`. Ignored by a node without the capability. */
+                lang?: components["parameters"]["Lang"];
+            };
+            header?: {
+                /** @description Used only without `lang` (protocol.md §2.3): the first range (by `q`) that matches one of discovery `selectable_languages` selects that language; when none matches, the response carries every language, as without a selection. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -2009,8 +2342,14 @@ export interface operations {
     };
     getAsset: {
         parameters: {
-            query?: never;
-            header?: never;
+            query?: {
+                /** @description Capability `language_selection` (protocol.md §2.3): one BCP 47 tag (`de`, `de-CH`; case-insensitive, `_` read as `-`) or `universal` (term names `null`, codes only). Every LocalizedText then holds one language: the selected one where the field has it, else a fallback reported in `language_fallbacks`; the response carries `Content-Language`. Wins over `Accept-Language`. Another value is 400 `invalid_request`. Ignored by a node without the capability. */
+                lang?: components["parameters"]["Lang"];
+            };
+            header?: {
+                /** @description Used only without `lang` (protocol.md §2.3): the first range (by `q`) that matches one of discovery `selectable_languages` selects that language; when none matches, the response carries every language, as without a selection. */
+                "Accept-Language"?: components["parameters"]["AcceptLanguage"];
+            };
             path: {
                 id: components["parameters"]["IdPath"];
             };
@@ -2056,7 +2395,7 @@ export interface operations {
                     "Accept-Ranges"?: "bytes";
                     /** @description `inline; filename="<filename>"` (renditions get `_web`/`_square`/`_thumb` before a `.jpg` extension). */
                     "Content-Disposition"?: string;
-                    /** @description private, max-age<=3600 */
+                    /** @description `private, max-age=<n>`, with `n` at most the seconds left until the signed URL's `url_expires_at` (protocol.md §5.5.1). */
                     "Cache-Control"?: string;
                     [name: string]: unknown;
                 };
@@ -2084,7 +2423,7 @@ export interface operations {
                 content?: never;
             };
             401: components["responses"]["Unauthorized"];
-            /** @description `insufficient_scope`, `original_not_allowed` or `forbidden` (e.g. expired signature). */
+            /** @description `insufficient_scope`, `original_not_allowed`, `url_expired` (an intact signature past its expiry: read the asset again) or `forbidden` (a changed signature, or an expired one on nodes that do not distinguish). */
             403: {
                 headers: {
                     [name: string]: unknown;

@@ -486,6 +486,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/api/catalog/collections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** All collection release records (held and released), proposal 0006 */
+        get: operations["adminListCollections"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/api/catalog/collections/{external_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                external_id: components["parameters"]["ExternalId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Create or replace a collection release record */
+        put: operations["adminPutCollection"];
+        post?: never;
+        /** Delete a collection release record (its products are no longer held) */
+        delete: operations["adminDeleteCollection"];
+        options?: never;
+        head?: never;
+        /**
+         * Set the release of a collection (hold, release now, schedule)
+         * @description The release toggle of the admin UI: `{"state": "released"}`, `{"state": "held"}` or `{"release_at": "…"}` (scheduling only with `collections.scheduled_release`). Same results and change entries as the Ingest API.
+         */
+        patch: operations["adminPatchCollection"];
+        trace?: never;
+    };
     "/admin/api/catalog/blobs/{sha256}": {
         parameters: {
             query?: never;
@@ -1370,10 +1411,17 @@ export interface components {
         NextCursor: components["schemas"]["Cursor"] | null;
         /** @description 10-72 characters (72 keeps bcrypt-based nodes compatible). Nodes store argon2id or bcrypt hashes only. */
         Password: string;
+        /** @description Optional hoster attribution shown subtly in the portal footer (`Open Brand Exchange · hosted by <name>`). Never changes the brand's own look. */
+        HostedBy: {
+            name: string;
+            /** Format: uri */
+            url?: string | null;
+        };
         PublicBranding: {
             name: string;
             logo_url?: string | null;
             accent_color?: string | null;
+            hosted_by?: components["schemas"]["HostedBy"] | null;
             welcome_text?: components["schemas"]["LocalizedText"] | null;
             /** @description The brand's own word for its portal, per language (e.g. {"nl":"Merkbeeldbank"}). The UI shows `<name> · <word>`; without a text for the reader's language it uses the brand's en text, then its first text, then the glossary word for that language. */
             portal_name?: components["schemas"]["LocalizedText"] | null;
@@ -1391,7 +1439,7 @@ export interface components {
                 name: string;
             }[];
         };
-        /** @description `#rrggbb`; null uses the node default. */
+        /** @description `#rrggbb`; null uses the neutral default of the member (node-admin.md, Neutral default). */
         HexColor: string | null;
         /** @description A branding image id from `POST /admin/api/settings/images` (nodes generate `img_` + random characters). Opaque; never reused. */
         ImageId: string;
@@ -1414,7 +1462,7 @@ export interface components {
          * @enum {string|null}
          */
         PortalFont: "system" | "inter" | "dm-sans" | "manrope" | "work-sans" | "jost" | "space-grotesk" | "fraunces" | "playfair-display" | "libre-baskerville" | "cormorant-garamond" | null;
-        /** @description Look of the portal. Every member is optional; null or absent uses the node default (the look before 0.3.1). Nodes MUST store and return members they do not know unchanged; the UI ignores them. */
+        /** @description Look of the portal. Every member is optional; null or absent uses that member's neutral default (node-admin.md, Neutral default), never the node vendor's look. Nodes MUST store and return members they do not know unchanged; the UI ignores them. */
         BrandingTheme: {
             /**
              * @description `auto` follows the reader's system setting.
@@ -1737,6 +1785,11 @@ export interface components {
                 allow_article_data_export: boolean;
                 /** @default false */
                 retailer_api_self_service: boolean;
+                /**
+                 * @description When true, a product or variant write that names a `collection_external_id` without a record creates the record as `held` (proposal 0006). Existing collections are not affected.
+                 * @default false
+                 */
+                hold_new_collections: boolean;
                 languages?: components["schemas"]["LanguageTag"][];
                 default_language?: components["schemas"]["LanguageTag"];
             };
@@ -2078,6 +2131,19 @@ export interface components {
             /** @description Display label (brand name, colour name); the UI translates known enum keys itself. */
             label?: string | components["schemas"]["LocalizedText"];
             count: number;
+            /** @description Optional colour swatch (`#RGB` or `#RRGGBB`) for colour facets. */
+            hex?: string | null;
+            /** @description Optional cover image URL for a collection facet (used on collection cards and rails). */
+            cover_url?: string | null;
+            /** @description Optional count of campaign/editorial videos available for a collection facet. */
+            video_count?: number | null;
+            /** @description Optional season code or label (e.g. `SS27`, `AW26`) for grouping collection drops. */
+            season?: string | null;
+            /**
+             * Format: date-time
+             * @description Optional release timestamp for a collection facet (proposal 0006).
+             */
+            released_at?: string | null;
         };
         Facets: {
             brands: components["schemas"]["FacetValue"][];
@@ -2162,7 +2228,7 @@ export interface components {
          * @description Machine-readable OBX error code (see docs/protocol.md#errors). Clients MUST treat unknown codes by HTTP status.
          * @enum {string}
          */
-        ErrorCode: "invalid_request" | "validation_failed" | "unauthorized" | "invalid_token" | "access_revoked" | "insufficient_scope" | "forbidden" | "not_found" | "method_not_allowed" | "conflict" | "precondition_failed" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "limit_exceeded" | "cursor_invalid" | "cursor_expired" | "export_expired" | "original_not_allowed" | "invalid_gtin" | "gtin_conflict" | "position_conflict" | "checksum_mismatch" | "blob_missing" | "upload_incomplete" | "unknown_parent" | "files_missing" | "import_invalid" | "mass_unpublish_refused" | "workbook_invalid" | "workbook_unsafe" | "workbook_sheet_missing" | "workbook_too_large" | "unsafe_url" | "idempotency_key_reused" | "csrf_failed" | "invalid_credentials" | "account_blocked" | "setup_required" | "setup_completed" | "invite_invalid" | "not_implemented" | "internal_error" | "service_unavailable";
+        ErrorCode: "invalid_request" | "validation_failed" | "unauthorized" | "invalid_token" | "access_revoked" | "insufficient_scope" | "forbidden" | "url_expired" | "not_found" | "method_not_allowed" | "conflict" | "precondition_failed" | "payload_too_large" | "unsupported_media_type" | "rate_limited" | "limit_exceeded" | "cursor_invalid" | "cursor_expired" | "export_expired" | "original_not_allowed" | "invalid_gtin" | "gtin_conflict" | "position_conflict" | "checksum_mismatch" | "blob_missing" | "upload_incomplete" | "unknown_parent" | "files_missing" | "import_invalid" | "mass_unpublish_refused" | "workbook_invalid" | "workbook_unsafe" | "workbook_sheet_missing" | "workbook_too_large" | "unsafe_url" | "idempotency_key_reused" | "csrf_failed" | "invalid_credentials" | "account_blocked" | "setup_required" | "setup_completed" | "invite_invalid" | "not_implemented" | "internal_error" | "service_unavailable";
         /**
          * Problem
          * @description application/problem+json (RFC 9457) error body. Exception: the OAuth2 token endpoint uses RFC 6749 error JSON.
@@ -2261,7 +2327,7 @@ export interface components {
          */
         IngestRecord: {
             /** @enum {string} */
-            kind: "brand" | "product" | "variant" | "asset";
+            kind: "brand" | "product" | "variant" | "asset" | "collection";
             id: components["schemas"]["Id"];
             external_id: components["schemas"]["ExternalId"];
             status: components["schemas"]["PublicationStatus"];
@@ -2307,7 +2373,7 @@ export interface components {
             /** @enum {string} */
             op: "upsert" | "patch" | "delete" | "publish" | "unpublish";
             /** @enum {string} */
-            kind: "brand" | "product" | "variant" | "asset";
+            kind: "brand" | "product" | "variant" | "asset" | "collection";
             external_id: components["schemas"]["ExternalId"];
             /**
              * @description unchanged: the stored representation is identical; no change entry was written.
@@ -2345,8 +2411,9 @@ export interface components {
          */
         Rendition: {
             name: components["schemas"]["RenditionName"];
-            /** @description Download URL. Either short-lived signed (usable without Authorization until url_expires_at) or requiring the Bearer token. Never a permanent public URL. Clients MUST treat it as opaque. */
+            /** @description Download URL. Either short-lived signed (usable without Authorization until url_expires_at; it MAY be on another host, such as object storage or a CDN) or requiring the Bearer token. Never a permanent public URL. Clients MUST treat it as opaque, MUST NOT keep it past url_expires_at and MUST NOT use it as a cache key: the URL changes with every signature, `sha256` does not (protocol.md §5.5.1). */
             url: components["schemas"]["Url"];
+            /** @description When a signed `url` stops working; null when the URL requires the Bearer token. At least 5 minutes after the response that carried it. */
             url_expires_at?: components["schemas"]["DateTime"] | null;
             /**
              * @description Media type. 'original' keeps the uploaded type; web/square/thumb are image/jpeg.
@@ -2356,6 +2423,7 @@ export interface components {
             width: number;
             height: number;
             bytes: number;
+            /** @description sha256 of the rendition's bytes: its cache key. Stays the same when the URL is signed again; changes exactly when the bytes change. */
             sha256: components["schemas"]["Sha256"];
         } & {
             [key: string]: unknown;
@@ -2524,7 +2592,10 @@ export interface components {
             gpc_brick?: string | null;
             target_group?: string | null;
             season?: string | null;
+            /** @description Collection name as the brand writes it (informative). Membership of a collection release record is by `collection_external_id` (proposal 0006). */
             collection?: string | null;
+            /** @description Proposal 0006: the external id of the collection release record its colours belong to. A variant's own `collection_external_id` overrides it for that variant's colour. A value without a record holds nothing (the record may come later). null or absent: in no collection. */
+            collection_external_id?: components["schemas"]["ExternalId"] | null;
             materials?: components["schemas"]["Materials"] | null;
             contains_animal_origin?: boolean | null;
             footwear_materials?: components["schemas"]["FootwearMaterials"] | null;
@@ -2602,6 +2673,8 @@ export interface components {
             gtin?: components["schemas"]["GtinInput"] | null;
             sku?: string | null;
             color: components["schemas"]["Color"];
+            /** @description Proposal 0006: the collection release record of this variant's colour, overriding the product's `collection_external_id`. Membership is per colour: every variant of one colour of a product MUST have the same effective collection (422 `validation_failed`, pointer `/collection_external_id`). */
+            collection_external_id?: components["schemas"]["ExternalId"] | null;
             size?: string | null;
             size_length?: string | null;
             size_system?: string | null;
@@ -2701,6 +2774,28 @@ export interface components {
                 [key: string]: unknown;
             }) | null;
             status?: components["schemas"]["PublicationStatus"];
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * CollectionInput
+         * @description Write model of a collection release record (Ingest API `PUT /collections/{external_id}`, admin catalog). Products and variants point at it with `collection_external_id`; a value without a record holds nothing.
+         */
+        CollectionInput: {
+            /** @description MAY be omitted when the node has exactly one brand. */
+            brand_external_id?: components["schemas"]["ExternalId"] | null;
+            /** @description Display name. Unique per brand and season among records (409 `conflict`); not used for membership. */
+            name: string;
+            season?: string | null;
+            /**
+             * @description held: the collection's products, their variants and assets are not visible to any retailer. released: visible. Omitted on create: `held` when `release_at` is in the future, else `released`; omitted on replace: kept.
+             * @enum {string}
+             */
+            state?: "held" | "released";
+            /** @description Scheduled release, a MAY of proposal 0006 (capability `collections.scheduled_release`). A node that offers it: while `state` is `held` and this moment has passed, it releases the collection (state becomes `released`, `released_at` = this value). A node without it answers a future value with 422 `validation_failed` (pointer `/release_at`); a value in the past releases now on every node. null = no schedule. */
+            release_at?: components["schemas"]["DateTime"] | null;
+            /** @description Read-only (Ingest GET): when the collection last became visible, null while it never was. Ignored on write. */
+            readonly released_at?: components["schemas"]["DateTime"] | null;
         } & {
             [key: string]: unknown;
         };
@@ -2904,6 +2999,10 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** @description Language selection (protocol.md §2.3, proposal 0010): the localised fields of this object that are served in another language than the selected one. Key = JSON Pointer (RFC 6901) relative to this object (`/name`, `/materials/0/fibers/0/material/name`, `/color/name`); value = the tag the field is served in. Empty object when every field is in the selected language. Present only in responses with a language selection. */
+        LanguageFallbacks: {
+            [key: string]: components["schemas"]["LanguageTag"];
+        };
         /**
          * Brand
          * @description A brand (label) published by this node. One node (one brand company) may publish several brands.
@@ -2917,6 +3016,8 @@ export interface components {
             website?: components["schemas"]["Url"] | null;
             description?: components["schemas"]["LocalizedText"] | null;
             updated_at: components["schemas"]["DateTime"];
+            /** @description Only present when the request selected a language (`lang` or `Accept-Language`, protocol.md §2.3): which localised fields of this object fell back to another language. Pointers into nested variants and assets are in their own objects. */
+            language_fallbacks?: components["schemas"]["LanguageFallbacks"];
         } & {
             [key: string]: unknown;
         };
@@ -2939,6 +3040,8 @@ export interface components {
             /** @description The brand's article/SKU number for this variant. */
             sku?: string | null;
             color: components["schemas"]["Color"];
+            /** @description Proposal 0006 (optional member): the id of the released collection of this variant's colour, or null. */
+            collection_id?: components["schemas"]["Id"] | null;
             /** @description Size label, e.g. 'M', '42', '32/34', 'ONE SIZE'. */
             size?: string | null;
             /** @description Second size where one exists, e.g. the length of jeans (size 32, size_length 34) or the cup of a bra (size 75, size_length B). */
@@ -2947,6 +3050,8 @@ export interface components {
             size_system?: string | null;
             measurements?: components["schemas"]["Measurements"] | null;
             updated_at: components["schemas"]["DateTime"];
+            /** @description Only present when the request selected a language (`lang` or `Accept-Language`, protocol.md §2.3): which localised fields of this object fell back to another language. Pointers into nested variants and assets are in their own objects. */
+            language_fallbacks?: components["schemas"]["LanguageFallbacks"];
         } & {
             [key: string]: unknown;
         };
@@ -3025,6 +3130,8 @@ export interface components {
                 [key: string]: unknown;
             };
             updated_at: components["schemas"]["DateTime"];
+            /** @description Only present when the request selected a language (`lang` or `Accept-Language`, protocol.md §2.3): which localised fields of this object fell back to another language. Pointers into nested variants and assets are in their own objects. */
+            language_fallbacks?: components["schemas"]["LanguageFallbacks"];
         } & {
             [key: string]: unknown;
         };
@@ -3050,8 +3157,10 @@ export interface components {
             target_group?: string | null;
             /** @description Season label as used by the brand, e.g. SS26, AW26, NOS. */
             season?: string | null;
-            /** @description Collection name. */
+            /** @description Collection name (informative). Membership of a released collection is `collection_id`. */
             collection?: string | null;
+            /** @description Proposal 0006 (optional member): the id of the released collection the product's own colours belong to, or null. A variant's `collection_id` can differ (membership is per colour). */
+            collection_id?: components["schemas"]["Id"] | null;
             materials?: components["schemas"]["Materials"] | null;
             /** @description Textile products: true when the product contains non-textile parts of animal origin (Reg. (EU) 1007/2011 Art. 12: the label must then say so); false when it does not; null = not stated. */
             contains_animal_origin?: boolean | null;
@@ -3072,6 +3181,8 @@ export interface components {
             variants?: components["schemas"]["Variant"][];
             /** @description Present in product responses (GET /products...), absent in /changes data. Only visible assets, ordered by color_code then position. */
             assets?: components["schemas"]["Asset"][];
+            /** @description Only present when the request selected a language (`lang` or `Accept-Language`, protocol.md §2.3): which localised fields of this object fell back to another language. Pointers into nested variants and assets are in their own objects. */
+            language_fallbacks?: components["schemas"]["LanguageFallbacks"];
         } & {
             [key: string]: unknown;
         };
@@ -3218,6 +3329,7 @@ export interface components {
 }
 export type NextCursor = components['schemas']['NextCursor'];
 export type Password = components['schemas']['Password'];
+export type HostedBy = components['schemas']['HostedBy'];
 export type PublicBranding = components['schemas']['PublicBranding'];
 export type HexColor = components['schemas']['HexColor'];
 export type ImageId = components['schemas']['ImageId'];
@@ -3307,6 +3419,7 @@ export type VariantInput = components['schemas']['VariantInput'];
 export type Role = components['schemas']['Role'];
 export type View = components['schemas']['View'];
 export type AssetInput = components['schemas']['AssetInput'];
+export type CollectionInput = components['schemas']['CollectionInput'];
 export type Blob = components['schemas']['Blob'];
 export type ImportRowError = components['schemas']['ImportRowError'];
 export type ImportRun = components['schemas']['ImportRun'];
@@ -3314,6 +3427,7 @@ export type ImportSource = components['schemas']['ImportSource'];
 export type Scope = components['schemas']['Scope'];
 export type IngestScope = components['schemas']['IngestScope'];
 export type WebhookSubscription = components['schemas']['WebhookSubscription'];
+export type LanguageFallbacks = components['schemas']['LanguageFallbacks'];
 export type Brand = components['schemas']['Brand'];
 export type Gtin14 = components['schemas']['Gtin14'];
 export type Variant = components['schemas']['Variant'];
@@ -4313,6 +4427,94 @@ export interface operations {
             404: components["responses"]["NotFound"];
             413: components["responses"]["PayloadTooLarge"];
             415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    adminListCollections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Collection records. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["IngestRecord"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    adminPutCollection: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: components["parameters"]["Csrf"];
+            };
+            path: {
+                external_id: components["parameters"]["ExternalId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CollectionInput"];
+            };
+        };
+        responses: {
+            200: components["responses"]["IngestResult"];
+            201: components["responses"]["IngestResult"];
+            401: components["responses"]["Unauthorized"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    adminDeleteCollection: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: components["parameters"]["Csrf"];
+            };
+            path: {
+                external_id: components["parameters"]["ExternalId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["IngestResult"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    adminPatchCollection: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Token"?: components["parameters"]["Csrf"];
+            };
+            path: {
+                external_id: components["parameters"]["ExternalId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/merge-patch+json": Record<string, never>;
+            };
+        };
+        responses: {
+            200: components["responses"]["IngestResult"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["ValidationFailed"];
         };
     };
