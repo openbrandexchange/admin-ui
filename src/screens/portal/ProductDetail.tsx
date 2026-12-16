@@ -8,7 +8,7 @@ import { localized } from '../../lib/localized'
 import { humanize } from '../../lib/prefs'
 import { portalProductQuery, useSelection, useSetSelection, useViewer } from '../../queries/portal'
 import { swatchHex } from '../../lib/swatch'
-import { BELOW_HEADER, PAGE_TITLE } from '../../shell/layout'
+import { BELOW_HEADER, DETAIL_COLUMN, PAGE_TITLE } from '../../shell/layout'
 import { Badge, Button, cx } from '../../ui/controls'
 import { FadeImg, Skeleton, Swatch } from '../../ui/media'
 import { productImageClass } from './ProductImage'
@@ -23,13 +23,13 @@ export function PortalProductScreen() {
   const product = useQuery(portalProductQuery(id))
   if (product.isError)
     return (
-      <div className="space-y-4">
+      <div className={cx(DETAIL_COLUMN, 'space-y-4')}>
         <BackLink />
         <ErrorNote error={product.error} onRetry={() => void product.refetch()} />
       </div>
     )
   return (
-    <div className="space-y-5">
+    <div className={cx(DETAIL_COLUMN, 'space-y-5')}>
       <BackLink />
       {/* `key`: another article starts with its own first colour and image. */}
       {product.isPending ? <ProductSkeleton /> : <Product key={product.data.id} product={product.data} />}

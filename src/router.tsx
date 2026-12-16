@@ -137,6 +137,12 @@ export const portalProductRoute = createRoute({
   component: lazyRouteComponent(() => import('./screens/portal/ProductDetail'), 'PortalProductScreen'),
 })
 
+export const portalCampaignRoute = createRoute({
+  getParentRoute: () => portalLayout,
+  path: 'campaign/$collection',
+  component: lazyRouteComponent(() => import('./screens/portal/Campaign'), 'CampaignScreen'),
+})
+
 const selectionRoute = createRoute({
   getParentRoute: () => portalLayout,
   path: 'selection',
@@ -306,7 +312,7 @@ export const adminSettingsRoute = createRoute({
 
 const routeTree = rootRoute.addChildren([
   publicLayout.addChildren([setupRoute, loginRoute, forgotRoute, resetRoute, inviteRoute, joinRoute, requestAccessRoute]),
-  portalLayout.addChildren([homeRoute, catalogRoute, portalProductRoute, selectionRoute, eanRoute, downloadsRoute, accountRoute]),
+  portalLayout.addChildren([homeRoute, catalogRoute, portalProductRoute, portalCampaignRoute, selectionRoute, eanRoute, downloadsRoute, accountRoute]),
   adminLayout.addChildren([
     adminHome,
     adminCatalogRoute,

@@ -100,7 +100,7 @@ export function CollectionRail({
 
   if (loading && !collections) {
     return (
-      <div aria-hidden="true" className="flex h-9 items-center gap-2 overflow-hidden">
+      <div aria-hidden="true" className="flex h-9 min-w-0 flex-1 items-center gap-2 overflow-hidden">
         <Skeleton className="h-9 w-14 rounded-full" />
         <Skeleton className="h-9 w-32 rounded-full" />
         <Skeleton className="h-9 w-28 rounded-full" />
@@ -127,8 +127,8 @@ export function CollectionRail({
   const seasonLabel = (key: string) => key || t('portal.collections.otherSeason')
 
   return (
-    <div aria-label={t('portal.collections.title')}>
-      <div className="flex h-9 items-center gap-2 overflow-x-auto">
+    <div aria-label={t('portal.collections.title')} className="min-w-0 flex-1">
+      <div className="flex h-9 items-center gap-2 overflow-x-auto scrollbar-none">
         {useSeasonTabs && (
           <>
             <div className="flex shrink-0 items-center gap-1" role="group" aria-label={t('portal.filters.season')}>
@@ -142,7 +142,7 @@ export function CollectionRail({
                     onClick={() => setSeasonPick({ forCollection: activeCollection, season: g.key })}
                     className={cx(
                       'h-8 shrink-0 rounded-full border px-2.5 text-xs font-semibold tracking-wide transition-[color,background-color,border-color,scale] duration-150 active:scale-[0.96]',
-                      on ? 'border-stone-900 bg-stone-900 text-white' : 'border-stone-200 bg-white text-stone-700 hover:border-stone-400 hover:text-stone-900',
+                      on ? 'border-stone-900 bg-stone-900 text-white' : 'border-stone-300 bg-white text-stone-700 hover:border-stone-500 hover:text-stone-900',
                     )}
                   >
                     {seasonLabel(g.key)}
@@ -158,7 +158,7 @@ export function CollectionRail({
           aria-pressed={!activeCollection}
           onClick={() => selectCollection(undefined)}
           className={cx(
-            'inline-flex h-9 shrink-0 items-center rounded-full border px-3.5 text-xs font-medium transition-[color,background-color,border-color,scale] duration-150 active:scale-[0.96]',
+            'inline-flex h-9 shrink-0 items-center rounded-full border px-3.5 text-xs font-medium shadow-xs transition-[color,background-color,border-color,scale] duration-150 active:scale-[0.96]',
             !activeCollection ? 'border-stone-900 bg-stone-900 text-white' : 'border-stone-300 bg-white text-stone-700 hover:border-stone-500 hover:text-stone-900',
           )}
         >
@@ -175,19 +175,19 @@ export function CollectionRail({
               aria-pressed={on}
               onClick={() => selectCollection(on ? undefined : c.value)}
               className={cx(
-                'inline-flex h-9 max-w-56 shrink-0 items-center gap-2 rounded-full border pr-3 text-xs font-medium transition-[color,background-color,border-color,scale] duration-150 active:scale-[0.96]',
+                'inline-flex h-9 max-w-60 shrink-0 items-center gap-2 rounded-full border pr-3 text-xs font-medium shadow-xs transition-[color,background-color,border-color,scale] duration-150 active:scale-[0.96]',
                 c.cover_url ? 'pl-1.5' : 'pl-3',
-                on ? 'border-stone-900 bg-stone-100 font-semibold text-stone-900' : 'border-stone-200 bg-white text-stone-700 hover:border-stone-400 hover:text-stone-900',
+                on ? 'border-stone-900 bg-stone-900 text-white' : 'border-stone-300 bg-white text-stone-700 hover:border-stone-500 hover:text-stone-900',
               )}
             >
-              {c.cover_url && <img src={c.cover_url} alt="" className="size-6 shrink-0 rounded-full object-cover" loading="lazy" />}
+              {c.cover_url && <img src={c.cover_url} alt="" className="size-6 shrink-0 rounded-full object-cover outline-1 -outline-offset-1 outline-black/10" loading="lazy" />}
               <span className="truncate">{name}</span>
               {hasVideo && (
-                <span title={t('portal.collections.videoBadge')} aria-label={t('portal.collections.videoBadge')} className="shrink-0 text-stone-500">
+                <span title={t('portal.collections.videoBadge')} aria-label={t('portal.collections.videoBadge')} className={cx('shrink-0', on ? 'text-white/80' : 'text-stone-500')}>
                   <IconVideo size={13} />
                 </span>
               )}
-              <span className="shrink-0 text-stone-500 tabular-nums">· {c.count}</span>
+              <span className={cx('shrink-0 tabular-nums', on ? 'text-white/75' : 'text-stone-500')}>· {c.count}</span>
             </button>
           )
         })}
@@ -195,7 +195,7 @@ export function CollectionRail({
           <button
             type="button"
             onClick={() => setPickerOpen(true)}
-            className="inline-flex h-9 shrink-0 items-center rounded-full border border-stone-300 bg-white px-3 text-xs font-medium text-stone-700 transition-colors hover:border-stone-500 hover:text-stone-900"
+            className="inline-flex h-9 shrink-0 items-center rounded-full border border-stone-300 bg-white px-3 text-xs font-medium text-stone-700 shadow-xs transition-[color,background-color,border-color,scale] duration-150 hover:border-stone-500 hover:text-stone-900 active:scale-[0.96]"
           >
             {t('portal.collections.allCount', { count: collections.length })}
           </button>

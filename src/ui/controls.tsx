@@ -187,10 +187,10 @@ export function Switch({ checked, onChange, label, hint, disabled }: { checked: 
   )
 }
 
-/** 2–4 exclusive options. */
+/** 2–4 exclusive options. Height matches `.input` (h-10) with concentric inner radii. */
 export function Segmented<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: { value: T; label: ReactNode }[]; label: string }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded-control border border-stone-300 bg-white p-0.5 shadow-xs">
+    <div role="radiogroup" aria-label={label} className="inline-flex h-10 items-center rounded-control border border-stone-300 bg-white p-1 shadow-xs">
       {options.map((o) => (
         <button
           key={o.value}
@@ -198,7 +198,10 @@ export function Segmented<T extends string>({ value, onChange, options, label }:
           role="radio"
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
-          className={cx('h-8 rounded-md px-3 text-sm font-medium transition-[color,background-color] duration-150', value === o.value ? 'bg-accent text-accent-contrast' : 'text-stone-700 hover:bg-stone-100')}
+          className={cx(
+            'inline-flex h-full items-center rounded-[calc(var(--radius-control)-4px)] px-2.5 text-xs font-medium transition-[color,background-color,scale] duration-150 active:scale-[0.96] @[30rem]:px-3 @[30rem]:text-sm',
+            value === o.value ? 'bg-accent text-accent-contrast' : 'text-stone-700 hover:bg-stone-100',
+          )}
         >
           {o.label}
         </button>

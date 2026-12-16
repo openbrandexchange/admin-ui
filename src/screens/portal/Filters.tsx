@@ -53,7 +53,7 @@ export function useFacetLabel() {
 const groupCls = 'min-w-0 pb-4'
 /** Values a long group shows before "View all". */
 const FOLD = 8
-const legendCls = 'w-full border-t border-stone-200 pt-4 pb-2 text-sm font-semibold text-stone-900'
+const legendCls = 'w-full border-t border-stone-200 pt-4 pb-2.5 font-sans text-sm font-semibold text-stone-900'
 const pillCls = 'h-8 rounded-full border px-3 text-xs font-medium transition-[color,background-color,border-color,scale] duration-150 active:scale-[0.96]'
 
 export function FilterPanel({ facets, search, onChange }: { facets: Facets | undefined; search: CatalogSearch; onChange: (next: CatalogSearch) => void }) {
@@ -63,7 +63,7 @@ export function FilterPanel({ facets, search, onChange }: { facets: Facets | und
   // scrolling column (the rail), never a scrolling list inside it.
   const [open, setOpen] = useState<string[]>([])
   return (
-    <div className="[&>fieldset:first-child>legend]:border-t-0 [&>fieldset:first-child>legend]:pt-0">
+    <div className="[&>fieldset:first-child>legend]:mb-4 [&>fieldset:first-child>legend]:flex [&>fieldset:first-child>legend]:min-h-8 [&>fieldset:first-child>legend]:items-center [&>fieldset:first-child>legend]:border-t-0 [&>fieldset:first-child>legend]:py-0">
       <fieldset className={groupCls}>
         <legend className={legendCls}>{t('portal.filters.new')}</legend>
         <div className="flex flex-wrap gap-1.5">
