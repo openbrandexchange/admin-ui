@@ -7,12 +7,13 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
-import type { CollectionMediaItem } from '../../api/types'
+import type { CollectionMediaArticle, CollectionMediaItem } from '../../api/types'
 import { apiUrl } from '../../api/client'
+import { localized } from '../../lib/localized'
 import { collectionMediaQuery } from '../../queries/portal'
 import { buttonClass, cx } from '../../ui/controls'
 import { Dialog } from '../../ui/feedback'
-import { IconChevronLeft, IconDownload, IconGrid, IconVideo } from '../../ui/icons'
+import { IconCheck, IconChevronLeft, IconDownload, IconGrid, IconImage, IconPlus, IconVideo } from '../../ui/icons'
 import { FadeImg } from '../../ui/media'
 
 export { collectionMediaQuery }
@@ -224,7 +225,7 @@ function BentoTile({ item, idx, collection }: { item: CollectionMediaItem; idx: 
       params={{ collection }}
       search={isVideo ? { play: item.id } : undefined}
       aria-label={label}
-      className={cx(tileCls, isVideo ? 'bg-stone-900' : 'bg-stone-100')}
+      className={cx(tileCls, isVideo ? 'bg-stone-900' : 'img-surface bg-stone-100')}
     >
       {item.poster_url || !isVideo ? (
         <FadeImg src={item.poster_url || item.url} alt="" loading="lazy" className={zoomCls} />
@@ -265,9 +266,28 @@ function OverflowTile({ collection, preview, count }: { collection: string; prev
   )
 }
 
-export function MediaLightbox({ items, index, onIndex }: { items: CollectionMediaItem[]; index: number | null; onIndex: (i: number | null) => void }) {
-  const { t } = useTranslation()
+function mediaArticleColor(a: CollectionMediaArticle, lang: string): string | null {
+  if (!a.color_name) return a.color_code ?? null
+  if (typeof a.color_name === 'string') return a.color_name
+  return localized(a.color_name, lang) || a.color_code || null
+}
+
+export function MediaLightbox({
+  items,
+  index,
+  onIndex,
+  selected,
+  onToggle,
+}: {
+  items: CollectionMediaItem[]
+  index: number | null
+  onIndex: (i: number | null) => void
+  selected?: ReadonlySet<string>
+  onToggle?: (productId: string) => void
+}) {
+  const { t, i18n } = useTranslation()
   const item = index !== null ? items[index] : null
+  const articles = item?.articles ?? []
   const prev = () => index !== null && index > 0 && onIndex(index - 1)
   const next = () => index !== null && index < items.length - 1 && onIndex(index + 1)
 
@@ -285,33 +305,88 @@ export function MediaLightbox({ items, index, onIndex }: { items: CollectionMedi
     <Dialog open={!!item} onClose={() => onIndex(null)} title={item?.title || t('portal.media.campaign')} size="xl" hideTitle>
       {item && (
         <div className="flex flex-col bg-stone-950 text-white">
-          <div className="relative flex min-h-[60dvh] max-h-[78dvh] items-center justify-center p-4">
-            {item.kind === 'still' ? (
-              <img src={item.url} alt={item.title || ''} className="max-h-[74dvh] max-w-full rounded-[var(--radius-image)] object-contain" />
-            ) : (
-              <video key={item.id} src={item.url} poster={item.poster_url ?? undefined} controls autoPlay playsInline className="max-h-[74dvh] max-w-full rounded-[var(--radius-image)] bg-black">
-                <track kind="captions" />
-              </video>
-            )}
-            {index !== null && index > 0 && (
-              <button
-                type="button"
-                aria-label={t('portal.product.previousImage')}
-                onClick={prev}
-                className="absolute top-1/2 left-3 inline-flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-xs transition-colors hover:bg-black/80"
-              >
-                <IconChevronLeft size={20} />
-              </button>
-            )}
-            {index !== null && index < items.length - 1 && (
-              <button
-                type="button"
-                aria-label={t('portal.product.nextImage')}
-                onClick={next}
-                className="absolute top-1/2 right-3 inline-flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-xs transition-colors hover:bg-black/80"
-              >
-                <IconChevronLeft size={20} className="rotate-180" />
-              </button>
+          <div className={cx('flex min-h-[60dvh] flex-col', articles.length > 0 && '@5xl:flex-row')}>
+            <div className="relative flex flex-1 max-h-[78dvh] items-center justify-center p-4">
+              {item.kind === 'still' ? (
+                <img src={item.url} alt={item.title || ''} className="max-h-[74dvh] max-w-full rounded-[var(--radius-image)] object-contain" />
+              ) : (
+                <video key={item.id} src={item.url} poster={item.poster_url ?? undefined} controls autoPlay playsInline className="max-h-[74dvh] max-w-full rounded-[var(--radius-image)] bg-black">
+                  <track kind="captions" />
+                </video>
+              )}
+              {index !== null && index > 0 && (
+                <button
+                  type="button"
+                  aria-label={t('portal.product.previousImage')}
+                  onClick={prev}
+                  className="absolute top-1/2 left-3 inline-flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-xs transition-colors hover:bg-black/80"
+                >
+                  <IconChevronLeft size={20} />
+                </button>
+              )}
+              {index !== null && index < items.length - 1 && (
+                <button
+                  type="button"
+                  aria-label={t('portal.product.nextImage')}
+                  onClick={next}
+                  className="absolute top-1/2 right-3 inline-flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-xs transition-colors hover:bg-black/80"
+                >
+                  <IconChevronLeft size={20} className="rotate-180" />
+                </button>
+              )}
+            </div>
+
+            {articles.length > 0 && (
+              <aside aria-label={t('portal.catalog.results')} className="flex max-h-[74dvh] w-full shrink-0 flex-col border-t border-white/10 bg-stone-900 @5xl:max-w-xs">
+                <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
+                  <h3 className="font-sans text-xs font-semibold uppercase tracking-wider text-white/75">{t('portal.catalog.results')}</h3>
+                  <span className="text-xs text-white/65 tabular-nums">{articles.length}</span>
+                </div>
+                <ul className="space-y-1 overflow-y-auto p-2">
+                  {articles.map((a) => {
+                    const name = localized(a.name, i18n.language) || a.style_number
+                    const color = mediaArticleColor(a, i18n.language)
+                    const inSelection = !!selected?.has(a.product_id)
+                    return (
+                      <li key={`${a.product_id}::${a.color_code ?? ''}`} className="flex items-center gap-3 rounded-lg p-2 transition-colors hover:bg-white/20">
+                        <Link
+                          to="/products/$id"
+                          params={{ id: a.product_id }}
+                          search={a.color_code ? { color: a.color_code } : undefined}
+                          onClick={() => onIndex(null)}
+                          className="flex min-w-0 flex-1 items-center gap-3 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
+                        >
+                          <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-sm bg-white/10">
+                            {a.thumb_url ? <FadeImg src={a.thumb_url} alt="" className="size-full object-cover" /> : <IconImage size={16} className="text-white/65" />}
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-medium text-white">{name}</span>
+                            <span className="block truncate text-xs text-white/65 tabular-nums">
+                              {a.style_number}
+                              {color ? ` · ${color}` : ''}
+                            </span>
+                          </span>
+                        </Link>
+                        {onToggle && (
+                          <button
+                            type="button"
+                            aria-pressed={inSelection}
+                            aria-label={`${inSelection ? t('portal.product.inSelection') : t('portal.product.addToSelection')}: ${name}`}
+                            title={inSelection ? t('portal.product.inSelection') : t('portal.product.addToSelection')}
+                            onClick={() => onToggle(a.product_id)}
+                            className={cx(
+                              'inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none',
+                              inSelection ? 'border-accent bg-accent text-accent-contrast' : 'border-white/25 bg-white/10 text-white hover:bg-white/20',
+                            )}
+                          >
+                            {inSelection ? <IconCheck size={15} /> : <IconPlus size={15} />}
+                          </button>
+                        )}
+                      </li>
+                    )
+                  })}
+                </ul>
+              </aside>
             )}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 px-5 py-3 text-sm">

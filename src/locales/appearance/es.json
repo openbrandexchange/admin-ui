@@ -131,6 +131,8 @@
   "blocks": {
     "hero": "Imagen grande",
     "heroHint": "Una imagen a todo lo ancho con título, texto y un botón.",
+    "collections": "Colecciones",
+    "collectionsHint": "Tarjetas editoriales para cada entrega o colección, con foto de portada y número de artículos.",
     "tiles": "Fichas de imagen",
     "tilesHint": "De dos a doce imágenes que llevan a partes del catálogo.",
     "text": "Texto",

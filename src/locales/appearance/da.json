@@ -131,6 +131,8 @@
   "blocks": {
     "hero": "Stort billede",
     "heroHint": "Et billede i fuld bredde med titel, tekst og en knap.",
+    "collections": "Kollektioner",
+    "collectionsHint": "Redaktionelle kort for hvert drop eller kollektion med forsidebillede og antal artikler.",
     "tiles": "Billedfliser",
     "tilesHint": "To til tolv billeder, der fører til dele af kataloget.",
     "text": "Tekst",

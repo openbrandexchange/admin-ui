@@ -24,9 +24,10 @@ function renderCollectionMedia(collection: string, initialPath = '/') {
   const portalLayout = createRoute({ getParentRoute: () => rootRoute, id: 'portal', component: () => <Outlet /> })
   const homeRoute = createRoute({ getParentRoute: () => portalLayout, path: '/', component: () => <CollectionMediaSection collection={collection} /> })
   const catalogRoute = createRoute({ getParentRoute: () => portalLayout, path: '/catalog', component: () => <div>Catalog Page</div> })
+  const productRoute = createRoute({ getParentRoute: () => portalLayout, path: '/products/$id', component: () => <div>Product Detail</div> })
   const campaignRoute = createRoute({ getParentRoute: () => portalLayout, path: '/campaign/$collection', component: CampaignScreen })
   const router = createRouter({
-    routeTree: rootRoute.addChildren([portalLayout.addChildren([homeRoute, catalogRoute, campaignRoute])]),
+    routeTree: rootRoute.addChildren([portalLayout.addChildren([homeRoute, catalogRoute, productRoute, campaignRoute])]),
     history: createMemoryHistory({ initialEntries: [initialPath] }),
   })
   return {
@@ -191,6 +192,58 @@ describe('CollectionMediaSection', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     const video = document.querySelector('video')
     expect(video).toHaveAttribute('src', '/media/film.mp4')
+  })
+
+  it('shows linked Shop-the-look articles in the still lightbox and toggles selection', async () => {
+    const user = userEvent.setup()
+    let savedIds: string[] = []
+    server.use(
+      http.get('/admin/api/portal/viewer', () => HttpResponse.json({ role: 'retailer', branding: { name: 'Atelier' }, limits: { selection_max_products: 100 } })),
+      http.get('/admin/api/portal/selection', () => HttpResponse.json({ product_ids: savedIds, image_count: savedIds.length, updated_at: null })),
+      http.put('/admin/api/portal/selection', async ({ request }) => {
+        const body = (await request.json()) as { product_ids: string[] }
+        savedIds = body.product_ids
+        return HttpResponse.json({ product_ids: savedIds, image_count: savedIds.length, updated_at: null })
+      }),
+      http.get('/admin/api/portal/collections/:collection/media', () =>
+        HttpResponse.json({
+          items: [
+            {
+              id: 'still-look-1',
+              kind: 'still',
+              title: 'Station Look 1',
+              url: '/media/look1.jpg',
+              poster_url: '/media/look1-thumb.jpg',
+              articles: [
+                {
+                  product_id: 'prod_blazer',
+                  style_number: 'NKF09001',
+                  name: { en: 'Linen Blazer' },
+                  color_code: 'SND',
+                  color_name: 'Sand',
+                  thumb_url: '/media/blazer.jpg',
+                },
+              ],
+            },
+          ],
+        }),
+      ),
+    )
+
+    renderCollectionMedia('SS27 Drop 1', '/campaign/SS27%20Drop%201')
+    expect(await screen.findByText('1 article')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Station Look 1' }))
+
+    const dialog = await screen.findByRole('dialog')
+    const link = within(dialog).getByRole('link', { name: /Linen Blazer/i })
+    expect(link).toHaveAttribute('href', '/products/prod_blazer?color=SND')
+    expect(dialog).toHaveTextContent('NKF09001 · Sand')
+
+    const toggleBtn = within(dialog).getByRole('button', { name: /Add to selection: Linen Blazer/i })
+    expect(toggleBtn).toHaveAttribute('aria-pressed', 'false')
+    await user.click(toggleBtn)
+    await waitFor(() => expect(savedIds).toEqual(['prod_blazer']))
+    expect(within(dialog).getByRole('button', { name: /In your selection: Linen Blazer/i })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('renders nothing when the endpoint returns 404', async () => {

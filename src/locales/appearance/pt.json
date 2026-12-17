@@ -131,6 +131,8 @@
   "blocks": {
     "hero": "Imagem grande",
     "heroHint": "Uma imagem em toda a largura com título, texto e um botão.",
+    "collections": "Coleções",
+    "collectionsHint": "Cartões editoriais para cada drop ou coleção, com foto de capa e número de artigos.",
     "tiles": "Mosaico de imagens",
     "tilesHint": "De duas a doze imagens que levam a partes do catálogo.",
     "text": "Texto",

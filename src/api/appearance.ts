@@ -84,6 +84,12 @@ export interface ProductsBlock extends BlockBase {
   max?: number | null
 }
 
+export interface CollectionsBlock extends BlockBase {
+  type: 'collections'
+  title?: PortalText
+  max?: number | null
+}
+
 export interface AnnouncementBlock extends BlockBase {
   type: 'announcement'
   text?: PortalText
@@ -98,14 +104,14 @@ export interface ContactBlock extends BlockBase {
   phone?: string | null
 }
 
-export type KnownBlock = HeroBlock | TilesBlock | TextBlock | ImageTextBlock | ProductsBlock | AnnouncementBlock | ContactBlock
+export type KnownBlock = HeroBlock | TilesBlock | TextBlock | ImageTextBlock | ProductsBlock | CollectionsBlock | AnnouncementBlock | ContactBlock
 /** A block of a later version: stored and returned unchanged, skipped by the UI. */
 export interface UnknownBlock extends BlockBase {
   type: string
 }
 export type HomeBlock = KnownBlock | UnknownBlock
 export type BlockType = KnownBlock['type']
-export const BLOCK_TYPES: readonly BlockType[] = ['hero', 'tiles', 'text', 'image_text', 'products', 'announcement', 'contact']
+export const BLOCK_TYPES: readonly BlockType[] = ['hero', 'collections', 'tiles', 'text', 'image_text', 'products', 'announcement', 'contact']
 export const isKnownBlock = (b: HomeBlock): b is KnownBlock => (BLOCK_TYPES as readonly string[]).includes(b.type)
 
 export interface BrandingHome {

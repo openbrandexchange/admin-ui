@@ -131,6 +131,8 @@
   "blocks": {
     "hero": "Duże zdjęcie",
     "heroHint": "Zdjęcie na całą szerokość z tytułem, tekstem i przyciskiem.",
+    "collections": "Kolekcje",
+    "collectionsHint": "Karty redakcyjne dla każdego dropu lub kolekcji ze zdjęciem okładkowym i liczbą artykułów.",
     "tiles": "Kafelki ze zdjęciami",
     "tilesHint": "Od dwóch do dwunastu zdjęć prowadzących do części katalogu.",
     "text": "Tekst",

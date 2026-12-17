@@ -131,6 +131,8 @@
   "blocks": {
     "hero": "Didelė nuotrauka",
     "heroHint": "Viso pločio nuotrauka su antrašte, tekstu ir mygtuku.",
+    "collections": "Kolekcijos",
+    "collectionsHint": "Redakcinės kortelės kiekvienam dropui ar kolekcijai su viršelio nuotrauka ir prekių skaičiumi.",
     "tiles": "Nuotraukų plytelės",
     "tilesHint": "Nuo dviejų iki dvylikos nuotraukų, vedančių į katalogo dalis.",
     "text": "Tekstas",

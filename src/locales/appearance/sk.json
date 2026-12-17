@@ -131,6 +131,8 @@
   "blocks": {
     "hero": "Veľký obrázok",
     "heroHint": "Obrázok na celú šírku s nadpisom, textom a tlačidlom.",
+    "collections": "Kolekcie",
+    "collectionsHint": "Redakčné karty pre každý drop alebo kolekciu s úvodnou fotkou a počtom položiek.",
     "tiles": "Obrázkové dlaždice",
     "tilesHint": "Dva až dvanásť obrázkov, ktoré vedú do častí katalógu.",
     "text": "Text",

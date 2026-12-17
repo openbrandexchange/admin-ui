@@ -131,6 +131,8 @@
   "blocks": {
     "hero": "Liels attēls",
     "heroHint": "Attēls visā platumā ar virsrakstu, tekstu un pogu.",
+    "collections": "Kolekcijas",
+    "collectionsHint": "Redakcionālas kartītes katram dropam vai kolekcijai ar vāka fotoattēlu un preču skaitu.",
     "tiles": "Attēlu flīzes",
     "tilesHint": "No diviem līdz divpadsmit attēliem, kas ved uz kataloga daļām.",
     "text": "Teksts",

@@ -131,6 +131,8 @@
   "blocks": {
     "hero": "Groot beeld",
     "heroHint": "Een beeld over de volle breedte met een titel, tekst en een knop.",
+    "collections": "Collecties",
+    "collectionsHint": "Grote kaarten per drop of collectie, met omslagfoto en aantal artikelen.",
     "tiles": "Beeldtegels",
     "tilesHint": "Twee tot twaalf beelden die naar delen van de catalogus leiden.",
     "text": "Tekst",

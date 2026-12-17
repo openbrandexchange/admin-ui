@@ -131,6 +131,8 @@
   "blocks": {
     "hero": "Fotografie mare",
     "heroHint": "O fotografie pe toată lățimea, cu titlu, text și buton.",
+    "collections": "Colecții",
+    "collectionsHint": "Carduri editoriale pentru fiecare drop sau colecție, cu fotografie de copertă și număr de articole.",
     "tiles": "Plăci cu fotografii",
     "tilesHint": "Între două și douăsprezece fotografii care duc la diferite părți ale catalogului.",
     "text": "Text",

@@ -12,6 +12,7 @@ import { Segmented, buttonClass, cx } from '../../ui/controls'
 import { EmptyState, ErrorNote } from '../../ui/feedback'
 import { IconChevronLeft, IconDownload, IconVideo } from '../../ui/icons'
 import { FadeImg, Skeleton } from '../../ui/media'
+import { useSelectionToggle } from './Catalog'
 import { MediaLightbox, collectionMediaQuery, formatDuration, mediaSummaryCounts } from './CollectionMedia'
 
 type MediaTab = 'all' | 'film' | 'reel' | 'still'
@@ -23,6 +24,7 @@ export function CampaignScreen() {
   const { collection } = useParams({ from: '/portal/campaign/$collection' })
   const { play } = useSearch({ from: '/portal/campaign/$collection' })
   const query = useQuery(collectionMediaQuery(collection))
+  const { selected, toggle } = useSelectionToggle()
   const [tab, setTab] = useState<MediaTab>('all')
   // One active inline video (campaign film or reel) at a time; pre-seeded when arriving via `?play=`.
   const [playingId, setPlayingId] = useState<string | null>(play ?? null)
@@ -197,8 +199,9 @@ export function CampaignScreen() {
               <ul className="grid grid-cols-2 gap-3 @[36rem]:grid-cols-3 @5xl:grid-cols-4 @7xl:grid-cols-5 @[104rem]:grid-cols-6 @[132rem]:grid-cols-7 @5xl:gap-4">
                 {stills.map((still, idx) => {
                   const label = still.title || `${t('portal.media.stills')} ${idx + 1}`
+                  const nArticles = still.articles?.length ?? 0
                   return (
-                    <li key={still.id} className="group relative aspect-[4/5] overflow-hidden rounded-[var(--radius-image)] bg-stone-100 outline-1 -outline-offset-1 outline-black/10 scheme-dark:outline-white/12">
+                    <li key={still.id} className="img-surface group relative aspect-[4/5] overflow-hidden rounded-[var(--radius-image)] bg-stone-100 outline-1 -outline-offset-1 outline-black/10 scheme-dark:outline-white/12">
                       <button
                         type="button"
                         aria-label={label}
@@ -207,6 +210,11 @@ export function CampaignScreen() {
                       >
                         <FadeImg src={still.poster_url || still.url} alt="" loading="lazy" className="size-full object-cover object-[50%_20%] transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:group-hover:scale-100" />
                       </button>
+                      {nArticles > 0 && (
+                        <span className="pointer-events-none absolute bottom-2.5 left-2.5 inline-flex items-center rounded-full bg-black/60 px-2.5 py-0.5 text-xs font-medium text-white backdrop-blur-xs tabular-nums">
+                          {t('portal.catalog.count', { count: nArticles, formatted: String(nArticles) })}
+                        </span>
+                      )}
                       {still.download_url && (
                         <a
                           href={still.download_url}
@@ -227,7 +235,7 @@ export function CampaignScreen() {
         </div>
       )}
 
-      <MediaLightbox items={stills} index={activeStill} onIndex={setActiveStill} />
+      <MediaLightbox items={stills} index={activeStill} onIndex={setActiveStill} selected={selected} onToggle={toggle} />
     </div>
   )
 }
