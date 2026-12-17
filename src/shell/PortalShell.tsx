@@ -197,7 +197,10 @@ export function PortalShell() {
   const branding = preview?.branding ?? viewer.data?.branding ?? known
   const title = usePortalTitle(branding)
   const theme = useResolvedTheme(branding?.theme, branding?.accent_color)
-  useApplyBranding(theme, title.full, branding?.favicon_url, { known: !!branding })
+  useApplyBranding(theme, title.full, branding?.favicon_url, {
+    known: !!branding,
+    defaultLanguage: session.data?.user?.language ?? branding?.default_language,
+  })
   const location = useRouterState({ select: (s) => s.location })
 
   // The frame (header, column, footer) renders at once and keeps its size; what depends on the

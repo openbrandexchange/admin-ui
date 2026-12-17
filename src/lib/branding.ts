@@ -4,6 +4,7 @@ import type { BrandingTheme, HomeBlock, PortalText } from '../api/appearance'
 import { apiUrl } from '../api/client'
 import type { PortalViewer, PublicBranding } from '../api/types'
 import { localized } from './localized'
+import { applyPreferredLanguage } from '../i18n'
 import { applyTheme, rememberLook, resolveTheme, type ResolvedTheme, type ThemeArea } from './theme'
 
 /**
@@ -92,7 +93,12 @@ export function setFavicon(url: string | null | undefined) {
  * the document keeps the look it has, which is the one remembered from the last visit
  * (main.tsx) or the one of the page the visitor came from, never a flash of the default.
  */
-export function useApplyBranding(theme: ResolvedTheme, title: string, favicon?: string | null, { known = true, area = 'portal' }: { known?: boolean; area?: ThemeArea } = {}) {
+export function useApplyBranding(
+  theme: ResolvedTheme,
+  title: string,
+  favicon?: string | null,
+  { known = true, area = 'portal', defaultLanguage }: { known?: boolean; area?: ThemeArea; defaultLanguage?: string | null } = {},
+) {
   const preview = usePreview()
   const active = known && !preview
   useLayoutEffect(() => {
@@ -104,6 +110,9 @@ export function useApplyBranding(theme: ResolvedTheme, title: string, favicon?: 
   useLayoutEffect(() => {
     if (active) setFavicon(favicon)
   }, [favicon, active])
+  useEffect(() => {
+    if (active && defaultLanguage) applyPreferredLanguage(defaultLanguage)
+  }, [active, defaultLanguage])
   // Remember the look for the next load of this area.
   useEffect(() => {
     if (active) rememberLook(area, theme, title, favicon)

@@ -86,4 +86,14 @@ export function currentLanguage(): Lang {
   return isLang(l) ? l : SOURCE_LANG
 }
 
+/**
+ * Adopt the brand's default language or signed-in user's account language when this browser
+ * has no explicit choice stored yet. Never overwrites a visitor's own selection in `obx.lang`.
+ */
+export function applyPreferredLanguage(lang?: string | null) {
+  if (stored()) return
+  if (!isLang(lang) || currentLanguage() === lang) return
+  void setLanguage(lang, { remember: false })
+}
+
 export { i18next }
