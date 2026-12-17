@@ -16,13 +16,13 @@ export function productImageClass(asset: Asset | undefined, size: 'tile' | 'thum
 }
 
 /** A fresh pair per photo prevents the previous web image from hiding the new thumbnail. */
-export function ProductImage({ asset, className, ...props }: ComponentProps<typeof FadeImg> & { asset: Asset }) {
+export function ProductImage({ asset, className, fetchPriority = 'high', loading, ...props }: ComponentProps<typeof FadeImg> & { asset: Asset }) {
   const { thumb, web } = asset.renditions
   const fit = cx('absolute inset-0', productImageClass(asset, 'main'), className)
   return (
     <>
-      {thumb.url !== web.url && <FadeImg key={thumb.url} src={thumb.url} alt="" className={fit} style={props.style} draggable={false} />}
-      <FadeImg key={web.url} {...props} src={web.url} className={fit} fetchPriority="high" />
+      {thumb.url !== web.url && <FadeImg key={thumb.url} src={thumb.url} alt="" loading={loading} className={fit} style={props.style} draggable={false} />}
+      <FadeImg key={web.url} {...props} src={web.url} loading={loading} fetchPriority={fetchPriority} className={fit} />
     </>
   )
 }

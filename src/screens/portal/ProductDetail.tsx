@@ -38,20 +38,21 @@ export function PortalProductScreen() {
   )
 }
 
-const LAYOUT = 'grid gap-8 @5xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] @7xl:gap-12'
+const LAYOUT = 'grid gap-8 @5xl:grid-cols-[minmax(0,1.6fr)_minmax(26rem,1fr)] @7xl:gap-12'
 
-/** The article page's own shape while it loads: the gallery's frame and the text column, so nothing jumps when the article arrives. */
+/** The article page's own shape while it loads: editorial 2-column gallery + sticky info column, so nothing jumps. */
 function ProductSkeleton() {
   const { t } = useTranslation()
   return (
     <div className={cx(LAYOUT, 'min-h-dvh content-start')} role="status" aria-label={t('common.loading')}>
-      <div className="flex flex-col gap-3 @5xl:flex-row-reverse @5xl:items-start">
-        <div className="min-w-0 @5xl:flex-1">
-          <div className="img-frame aspect-[3/4] animate-pulse @5xl:max-h-[min(78dvh,760px)]" />
+      <div>
+        <div className="grid gap-3 @5xl:grid-cols-2 @7xl:gap-4">
+          <div className="img-frame aspect-[3/4] animate-pulse" />
+          <div className="img-frame hidden aspect-[3/4] animate-pulse @5xl:block" />
         </div>
-        <div className="flex gap-2 @5xl:w-20 @5xl:flex-col">
+        <div className="mt-3 flex gap-2 @5xl:hidden">
           {[0, 1].map((i) => (
-            <div key={i} className="img-frame aspect-[3/4] w-16 animate-pulse @5xl:w-20" />
+            <div key={i} className="img-frame aspect-[3/4] w-16 animate-pulse" />
           ))}
         </div>
       </div>
@@ -96,7 +97,6 @@ function Product({ product, initialColor }: { product: ProductDetail; initialCol
   const [colour, setColour] = useState(() => (initialColor && colourCodes.includes(initialColor) ? initialColor : (colourCodes[0] ?? '')))
   const images = groups.get(colour) ?? []
   const [active, setActive] = useState(0)
-  const current = images[Math.min(active, Math.max(0, images.length - 1))]
   const brand = viewer.data?.brands.find((b) => b.id === product.brand_id)
   const selected = selection.data?.product_ids.includes(product.id) ?? false
   const colourName = (code: string) => {
@@ -109,18 +109,17 @@ function Product({ product, initialColor }: { product: ProductDetail; initialCol
   // (e.g. two off-white stripe combinations), show the colours' own photos so they stay distinct.
   const hexes = colourCodes.map(colourHex)
   const swatches = hexes.every(Boolean) && new Set(hexes).size === hexes.length
-  const anyStrip = [...groups.values()].some((g) => g.length > 1)
 
   return (
     <div className={LAYOUT}>
-      <section aria-label={t('portal.product.images')} className="min-w-0 space-y-4">
-        <Gallery images={images} active={active} onActive={setActive} reserveThumbs={anyStrip} altOf={(a) => localized(a.alt_text, lang) || `${product.style_number} ${colourName(a.color_code ?? '')} ${a.position}`} />
-        {current && <ImageFacts asset={current} />}
-        {current && (
-          <DownloadButton path={`/admin/api/portal/assets/${encodeURIComponent(current.id)}/download`} query={{ variant }} fallbackName={current.filename}>
-            {t('portal.product.downloadImage')}
-          </DownloadButton>
-        )}
+      <section aria-label={t('portal.product.images')} className={cx('min-w-0 @5xl:sticky @5xl:self-start', BELOW_HEADER)}>
+        <Gallery
+          images={images}
+          active={active}
+          onActive={setActive}
+          variant={variant}
+          altOf={(a) => localized(a.alt_text, lang) || `${product.style_number} ${colourName(a.color_code ?? '')} ${a.position}`}
+        />
       </section>
 
       <section className={cx('min-w-0 space-y-6 @5xl:sticky @5xl:self-start', BELOW_HEADER)}>
@@ -192,6 +191,7 @@ function Product({ product, initialColor }: { product: ProductDetail; initialCol
         </div>
 
         <Details product={product} colourName={colourName} />
+        {images.length > 0 && <RightsSummary assets={images} />}
       </section>
       {product.assets.length === 0 && (
         <div className="@5xl:col-span-2">
@@ -202,54 +202,60 @@ function Product({ product, initialColor }: { product: ProductDetail; initialCol
   )
 }
 
-function ImageFacts({ asset }: { asset: Asset }) {
+function RightsSummary({ assets }: { assets: Asset[] }) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
-  const r = asset.rights
-  // The embargo is shown as of this render; a re-render a moment later may lift it, which is fine.
+  const usageLine = (a: Asset) => {
+    const channels = a.rights.channels.map((c) => t(`enum.channel.${c}`, { defaultValue: humanize(c) })).join(', ') || '—'
+    const territories = a.rights.territories?.length ? a.rights.territories.map((c) => countryName(c, lang)).join(', ') : t('portal.product.worldwide')
+    return `${channels} · ${territories}`
+  }
+  const usages = [...new Set(assets.map(usageLine))]
   // oxlint-disable-next-line react/purity
-  const embargo = r.embargo_until && new Date(r.embargo_until) > new Date()
+  const now = new Date()
+  const embargos = [...new Set(assets.map((a) => a.rights.embargo_until).filter((d): d is string => !!d && new Date(d) > now))]
+  const expiries = [...new Set(assets.map((a) => a.rights.expires_at).filter((d): d is string => !!d))]
+  const credits = [...new Set(assets.map((a) => a.rights.credit).filter((c): c is string => !!c))]
+  const licences = [...new Set(assets.filter((a) => a.rights.license === 'custom' && a.rights.license_text).map((a) => a.rights.license_text!))]
+  const anyAiGen = assets.some((a) => a.provenance.ai_generated)
+  const anyAiEdit = assets.some((a) => a.provenance.ai_edited)
+
   return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-xs text-stone-600">
-      <dt className="font-medium text-stone-500">{t('portal.product.imageKind')}</dt>
-      <dd>
-        {t(`enum.role.${asset.role}`, { defaultValue: humanize(asset.role) })}
-        {asset.view && ` · ${t(`enum.view.${asset.view}`, { defaultValue: humanize(asset.view) })}`} · {asset.width}×{asset.height}
-      </dd>
+    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 border-t border-stone-200 pt-4 text-xs text-stone-600">
       <dt className="font-medium text-stone-500">{t('portal.product.usage')}</dt>
-      <dd>
-        {r.channels.map((c) => t(`enum.channel.${c}`, { defaultValue: humanize(c) })).join(', ') || '—'}
-        {' · '}
-        {r.territories?.length ? r.territories.map((c) => countryName(c, lang)).join(', ') : t('portal.product.worldwide')}
+      <dd className="space-y-0.5">
+        {usages.map((u) => (
+          <p key={u}>{u}</p>
+        ))}
       </dd>
-      {embargo && (
+      {embargos.length > 0 && (
         <>
           <dt className="font-medium text-amber-700">{t('portal.product.embargo')}</dt>
-          <dd className="text-amber-800">{t('portal.product.embargoUntil', { date: formatDate(r.embargo_until, lang, true) })}</dd>
+          <dd className="text-amber-800">{embargos.map((d) => t('portal.product.embargoUntil', { date: formatDate(d, lang, true) })).join(' · ')}</dd>
         </>
       )}
-      {r.expires_at && (
+      {expiries.length > 0 && (
         <>
           <dt className="font-medium text-stone-500">{t('portal.product.expires')}</dt>
-          <dd>{formatDate(r.expires_at, lang)}</dd>
+          <dd>{expiries.map((d) => formatDate(d, lang)).join(' · ')}</dd>
         </>
       )}
-      {r.credit && (
+      {credits.length > 0 && (
         <>
           <dt className="font-medium text-stone-500">{t('portal.product.credit')}</dt>
-          <dd>{r.credit}</dd>
+          <dd>{credits.join(' · ')}</dd>
         </>
       )}
-      {r.license === 'custom' && r.license_text && (
+      {licences.length > 0 && (
         <>
           <dt className="font-medium text-stone-500">{t('portal.product.licence')}</dt>
-          <dd className="whitespace-pre-line">{r.license_text}</dd>
+          <dd className="whitespace-pre-line">{licences.join('\n')}</dd>
         </>
       )}
-      {(asset.provenance.ai_generated || asset.provenance.ai_edited) && (
+      {(anyAiGen || anyAiEdit) && (
         <>
           <dt className="font-medium text-sky-700">{t('portal.product.ai')}</dt>
-          <dd>{asset.provenance.ai_generated ? t('portal.product.aiGeneratedHelp') : t('portal.product.aiEditedHelp')}</dd>
+          <dd>{anyAiGen ? t('portal.product.aiGeneratedHelp') : t('portal.product.aiEditedHelp')}</dd>
         </>
       )}
     </dl>

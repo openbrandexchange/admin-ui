@@ -60,13 +60,14 @@ test('quick view: images, sizes and EANs, add to the selection, Escape returns f
   await expect(page.getByRole('link', { name: /1 article selected/ })).toBeVisible()
 })
 
-test('the article page: large gallery, full-screen image with arrow keys', async ({ page, isMobile }) => {
+test('the article page: editorial gallery, direct download, full-screen image with arrow keys', async ({ page, isMobile }) => {
   await logIn(page, buyer, 'showroom')
   await page.goto('./products/MN-1003')
   await expect(page.getByRole('heading', { name: 'Organic Cotton Boxy Tee', level: 1 })).toBeVisible()
-  await page.getByRole('button', { name: 'View image full screen' }).click()
+  await page.getByRole('button', { name: /View image full screen/ }).first().click()
   const viewer = page.getByRole('dialog')
   await expect(viewer.getByText('1 / ')).toBeVisible()
+  await expect(viewer.getByRole('button', { name: 'Download this image' })).toBeVisible()
   await page.keyboard.press('ArrowRight')
   await expect(viewer.getByText('2 / ')).toBeVisible()
   await page.keyboard.press('Escape')

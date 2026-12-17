@@ -26,7 +26,7 @@ test.describe('retailer', () => {
     await list.getByRole('link').first().click()
     await expect(page.getByRole('heading', { name: 'Sizes and EANs' })).toBeVisible()
     const download = page.waitForEvent('download')
-    await page.getByRole('button', { name: 'Download this image' }).click()
+    await page.getByRole('button', { name: /Download this image/ }).first().click()
     expect((await download).suggestedFilename()).toMatch(/^MN-1001.*\.(jpe?g|png|webp)$/i)
 
     await page.getByRole('button', { name: 'Add to selection' }).click()
