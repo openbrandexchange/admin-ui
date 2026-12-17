@@ -131,6 +131,8 @@
   "blocks": {
     "hero": "Suur pilt",
     "heroHint": "Täislaiuses pilt koos pealkirja, teksti ja nupuga.",
+    "collections": "Kollektsioonid",
+    "collectionsHint": "Toimetuse kaardid iga dropi või kollektsiooni jaoks kaanefoto ja toodete arvuga.",
     "tiles": "Pildipaanid",
     "tilesHint": "Kaks kuni kaksteist pilti, mis viivad kataloogi eri osadesse.",
     "text": "Tekst",

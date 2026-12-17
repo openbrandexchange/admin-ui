@@ -1,17 +1,20 @@
 import { useState, type ReactNode } from 'react'
-import { useInfiniteQuery, useQueries } from '@tanstack/react-query'
+import { useInfiniteQuery, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useSearch } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
-import { isKnownBlock, type AnnouncementBlock, type ContactBlock, type HeroBlock, type HomeBlock, type ImageTextBlock, type KnownBlock, type PortalText, type ProductsBlock, type TextBlock, type TilesBlock } from '../../api/appearance'
+import { isKnownBlock, type AnnouncementBlock, type CollectionsBlock, type ContactBlock, type HeroBlock, type HomeBlock, type ImageTextBlock, type KnownBlock, type PortalText, type ProductsBlock, type TextBlock, type TilesBlock } from '../../api/appearance'
 import type { PortalProductSummary } from '../../api/types'
 import { brandingImageUrl, homeBlocks, portalText, usePreview } from '../../lib/branding'
+import { formatNumber } from '../../lib/format'
 import { parseLink, queryFilter } from '../../lib/links'
 import { api, req } from '../../api/client'
-import { portalProductsQuery, useViewer } from '../../queries/portal'
+import { collectionMediaQuery, facetsQuery, portalProductsQuery, useViewer } from '../../queries/portal'
 import { PORTAL_CONTAINER } from '../../shell/layout'
 import { buttonClass, cx } from '../../ui/controls'
-import { FadeImg } from '../../ui/media'
+import { IconArrowRight, IconVideo } from '../../ui/icons'
+import { FadeImg, Skeleton } from '../../ui/media'
 import { CatalogScreen, useSelectionToggle } from './Catalog'
+import { useFacetLabel } from './Filters'
 import { ProductTile, TileSkeleton, expandColorTiles } from './ProductTile'
 import { QuickView } from './QuickView'
 
@@ -52,6 +55,8 @@ function Block({ block, text, first }: { block: KnownBlock; text: T; first: bool
   switch (block.type) {
     case 'hero':
       return <Hero block={block} text={text} />
+    case 'collections':
+      return <Collections block={block} text={text} first={first} />
     case 'announcement':
       return <Announcement block={block} text={text} />
     case 'tiles':
@@ -158,6 +163,99 @@ function Announcement({ block, text }: { block: AnnouncementBlock; text: T }) {
     <div className={tone} role="note">
       <p className={cx(CONTAINER, 'py-3.5 text-center text-sm leading-relaxed')}>{value}</p>
     </div>
+  )
+}
+
+function Collections({ block, text, first }: { block: CollectionsBlock; text: T; first: boolean }) {
+  const { t, i18n } = useTranslation()
+  const qc = useQueryClient()
+  const label = useFacetLabel()
+  const facets = useQuery(facetsQuery({}))
+  const max = Math.min(24, Math.max(1, block.max ?? 12))
+  const items = (facets.data?.collections ?? []).slice(0, max)
+  if (!facets.isPending && !items.length) return null
+
+  const warm = (value: string) => {
+    const filter = { collection: [value] }
+    void qc.prefetchInfiniteQuery(portalProductsQuery(filter))
+    void qc.prefetchQuery(facetsQuery(filter))
+    void qc.prefetchQuery(collectionMediaQuery(value))
+  }
+
+  const cols =
+    items.length <= 2
+      ? '@3xl:grid-cols-2'
+      : items.length === 3
+        ? '@3xl:grid-cols-3'
+        : '@3xl:grid-cols-2 @5xl:grid-cols-4'
+
+  return (
+    <section className={section(first)}>
+      <SectionTitle
+        action={
+          <BlockLink link="/catalog" className="inline-flex h-10 items-center text-sm font-medium text-stone-900 underline underline-offset-4 hover:text-accent-strong">
+            {t('common.viewAll')}
+          </BlockLink>
+        }
+      >
+        {text(block.title) || t('portal.collections.title')}
+      </SectionTitle>
+      {facets.isPending ? (
+        <div className="grid grid-cols-2 gap-3 @3xl:grid-cols-3 @5xl:gap-5" role="status" aria-label={t('common.loading')}>
+          {[0, 1, 2].map((i) => (
+            <Skeleton key={i} className="aspect-[4/5] rounded-[var(--radius-image)]" />
+          ))}
+        </div>
+      ) : (
+        <ul className={cx('grid grid-cols-2 gap-3 @5xl:gap-5', cols)} aria-label={text(block.title) || t('portal.collections.title')}>
+          {items.map((c) => {
+            const name = label(c)
+            const hasVideo = (c.video_count ?? 0) > 0
+            return (
+              <li key={c.value}>
+                <Link
+                  to="/catalog"
+                  search={{ collection: [c.value] }}
+                  onPointerEnter={(e) => {
+                    if (e.pointerType !== 'touch') warm(c.value)
+                  }}
+                  onFocus={() => warm(c.value)}
+                  className="img-surface group relative block aspect-[4/5] overflow-hidden rounded-[var(--radius-image)] bg-stone-200 shadow-xs outline-1 -outline-offset-1 outline-black/10 scheme-dark:outline-white/12 transition-[transform,box-shadow] duration-200 hover:shadow-md focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none active:scale-[0.99]"
+                >
+                  {c.cover_url ? (
+                    <FadeImg src={c.cover_url} alt="" loading="lazy" className="size-full object-cover object-[50%_20%] transition-transform duration-300 group-hover:scale-[1.04] motion-reduce:group-hover:scale-100" />
+                  ) : (
+                    <span aria-hidden="true" className="block size-full bg-gradient-to-br from-stone-200 to-stone-300" />
+                  )}
+                  <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/70 via-black/30 to-transparent" />
+                  <span className="absolute top-3 left-3 flex items-center gap-1.5">
+                    {c.season && (
+                      <span className="rounded-full bg-black/55 px-2.5 py-0.5 text-xs font-medium text-white backdrop-blur-xs">
+                        {c.season}
+                      </span>
+                    )}
+                    {hasVideo && (
+                      <span title={t('portal.collections.videoBadge')} aria-label={t('portal.collections.videoBadge')} className="inline-flex size-7 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-xs">
+                        <IconVideo size={13} />
+                      </span>
+                    )}
+                  </span>
+                  <span aria-hidden="true" className="absolute top-3 right-3 inline-flex size-7 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-xs transition-transform duration-150 group-hover:translate-x-0.5">
+                    <IconArrowRight size={14} />
+                  </span>
+                  <span className="absolute inset-x-4 bottom-4 block text-snow">
+                    <span className="display block truncate text-2xl leading-tight @5xl:text-3xl">{name}</span>
+                    <span className="mt-1 block text-xs text-white/85 tabular-nums">
+                      {t('portal.catalog.count', { count: c.count, formatted: formatNumber(c.count, i18n.language) })}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </section>
   )
 }
 

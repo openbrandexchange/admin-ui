@@ -131,6 +131,8 @@
   "blocks": {
     "hero": "Nagy fotó",
     "heroHint": "Teljes szélességű fotó címmel, szöveggel és gombbal.",
+    "collections": "Kollekciók",
+    "collectionsHint": "Szerkesztői kártyák minden drop-hoz vagy kollekcióhoz, borítóképpel és cikkszámmal.",
     "tiles": "Fotócsempék",
     "tilesHint": "Kettő–tizenkét fotó, amelyek a katalógus egyes részeihez vezetnek.",
     "text": "Szöveg",

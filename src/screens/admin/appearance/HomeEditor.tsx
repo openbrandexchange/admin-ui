@@ -9,6 +9,7 @@ import {
   MAX_TILES,
   type AnnouncementBlock,
   type BlockType,
+  type CollectionsBlock,
   type ContactBlock,
   type HeroBlock,
   type HomeBlock,
@@ -231,6 +232,8 @@ function BlockFields({ block, lang, onChange }: { block: HomeBlock; lang: string
   switch (block.type) {
     case 'hero':
       return <HeroFields block={block as HeroBlock} lang={lang} onChange={c} />
+    case 'collections':
+      return <CollectionsFields block={block as CollectionsBlock} lang={lang} onChange={c} />
     case 'tiles':
       return <TilesFields block={block as TilesBlock} lang={lang} onChange={c} />
     case 'text':
@@ -265,6 +268,25 @@ function HeroFields({ block, lang, onChange }: { block: HeroBlock; lang: string;
       <Choice label={t('appearance.fields.align')} columns={2} value={block.align ?? 'left'} onChange={(v) => set('align', v)} options={(['left', 'center'] as const).map((v) => ({ value: v, label: t(`appearance.fields.align_${v}`) }))} />
       <Choice label={t('appearance.fields.height')} columns={2} value={block.height ?? 'large'} onChange={(v) => set('height', v)} options={(['medium', 'large'] as const).map((v) => ({ value: v, label: t(`appearance.fields.height_${v}`) }))} />
       <Choice label={t('appearance.fields.overlay')} value={block.overlay ?? 'dark'} onChange={(v) => set('overlay', v)} options={(['none', 'dark', 'light'] as const).map((v) => ({ value: v, label: t(`appearance.fields.overlay_${v}`) }))} />
+    </>
+  )
+}
+
+function CollectionsFields({ block, lang, onChange }: { block: CollectionsBlock; lang: string; onChange: Change<CollectionsBlock> }) {
+  const { t } = useTranslation()
+  const set = useSet(onChange)
+  return (
+    <>
+      <TextInput label={t('appearance.fields.title')} value={block.title} lang={lang} onChange={(v) => set('title', v)} />
+      <TextField
+        label={t('appearance.fields.max')}
+        type="number"
+        min={1}
+        max={MAX_PRODUCTS}
+        value={block.max ?? 12}
+        onChange={(e) => set('max', Math.min(MAX_PRODUCTS, Math.max(1, Number(e.target.value) || 12)))}
+        className="max-w-32"
+      />
     </>
   )
 }

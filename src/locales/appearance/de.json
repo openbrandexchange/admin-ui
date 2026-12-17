@@ -131,6 +131,8 @@
   "blocks": {
     "hero": "Großes Bild",
     "heroHint": "Ein Bild über die volle Breite mit Titel, Text und Schaltfläche.",
+    "collections": "Kollektionen",
+    "collectionsHint": "Redaktionelle Karten für jeden Drop oder jede Kollektion mit Titelbild und Artikelzahl.",
     "tiles": "Bildkacheln",
     "tilesHint": "Zwei bis zwölf Bilder, die zu Bereichen des Katalogs führen.",
     "text": "Text",

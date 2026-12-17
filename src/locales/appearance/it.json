@@ -131,6 +131,8 @@
   "blocks": {
     "hero": "Immagine grande",
     "heroHint": "Un'immagine a tutta larghezza con titolo, testo e un pulsante.",
+    "collections": "Collezioni",
+    "collectionsHint": "Schede editoriali per ogni drop o collezione, con foto di copertina e numero di articoli.",
     "tiles": "Riquadri immagine",
     "tilesHint": "Da due a dodici immagini che portano a sezioni del catalogo.",
     "text": "Testo",

@@ -131,6 +131,8 @@
   "blocks": {
     "hero": "Iso kuva",
     "heroHint": "Koko leveyden kuva, jossa on otsikko, teksti ja painike.",
+    "collections": "Mallistot",
+    "collectionsHint": "Kortit jokaiselle dropille tai mallistolle kansikuvalla ja tuotemäärällä.",
     "tiles": "Kuvaruudut",
     "tilesHint": "2–12 kuvaa, jotka vievät luettelon eri osiin.",
     "text": "Teksti",

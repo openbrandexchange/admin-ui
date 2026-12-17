@@ -7,7 +7,7 @@ import { usePreview, useTheme } from '../../lib/branding'
 import { formatNumber } from '../../lib/format'
 import { usePref } from '../../lib/prefs'
 import type { Density } from '../../lib/theme'
-import { cleanFilter, facetsQuery, fetchAllProductIds, portalProductsQuery, toPortalFilter, useSelection, useSetSelection, useViewer } from '../../queries/portal'
+import { cleanFilter, facetsQuery, fetchAllProductIds, portalProductsQuery, toPortalFilter, useClearSelection, useSelection, useSetSelection, useViewer } from '../../queries/portal'
 import { catalogSearch, type CatalogSearch } from '../../router'
 import { Button, Segmented, cx } from '../../ui/controls'
 import { Dialog, EmptyState, ErrorNote, LoadMore, Notice } from '../../ui/feedback'
@@ -55,6 +55,7 @@ export function CatalogScreen() {
   // Unfiltered collections keep the drop rail stable in place while the reader filters or searches.
   const allFacets = useQuery(facetsQuery({}))
   const { selected, toggle, full, max, error: toggleError, setSelection } = useSelectionToggle()
+  const clearSelection = useClearSelection()
   const [pref, setPref] = usePref<Density>('obx.density', DENSITIES, theme.density)
   // The brand's choice in the preview; the retailer's own choice in the portal.
   const density = preview ? theme.density : pref
@@ -221,12 +222,25 @@ export function CatalogScreen() {
             {total > max && selectAll.isSuccess && <Notice tone="warn">{t('portal.catalog.selectionCap', { max })}</Notice>}
             {full && <Notice tone="warn">{t('portal.catalog.selectionFull', { max })}</Notice>}
             {selected.size > 0 && (
-              <Link
-                to="/selection"
-                className="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-3 text-sm font-semibold whitespace-nowrap text-accent-contrast shadow-lg tabular-nums transition-[opacity,translate,scale] duration-200 ease-out active:scale-[0.96] starting:translate-y-2 starting:opacity-0"
-              >
-                {t('portal.catalog.selectedPill', { count: selected.size })}
-              </Link>
+              <div className="inline-flex items-center overflow-hidden rounded-full bg-accent text-accent-contrast shadow-lg transition-[opacity,translate,scale] duration-200 ease-out starting:translate-y-2 starting:opacity-0">
+                <Link
+                  to="/selection"
+                  className="inline-flex items-center gap-2 py-3 px-4 text-sm font-semibold whitespace-nowrap tabular-nums transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                >
+                  {t('portal.catalog.selectedPill', { count: selected.size })}
+                </Link>
+                <span aria-hidden="true" className="h-4 w-px bg-white/20" />
+                <button
+                  type="button"
+                  onClick={() => clearSelection.mutate()}
+                  aria-label={t('portal.selection.clear')}
+                  title={t('portal.selection.clear')}
+                  className="inline-flex cursor-pointer items-center gap-1.5 py-3 px-3.5 text-sm font-medium whitespace-nowrap transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                >
+                  <IconX size={15} />
+                  <span>{t('portal.selection.clear')}</span>
+                </button>
+              </div>
             )}
           </div>
         )}

@@ -144,6 +144,18 @@
   .img-fade[data-loaded='false'] {
     opacity: 0;
   }
+  @keyframes shimmer {
+    to {
+      background-position: -200% 0;
+    }
+  }
+  /* Subtle warm shimmer while a cold image loads; skipped immediately on cache hits (data-loaded=true). */
+  :is(.img-frame, .img-surface):has(.img-fade[data-loaded='false']) {
+    background-image: linear-gradient(110deg, transparent 30%, rgb(120 113 108 / 0.1) 50%, transparent 70%);
+    background-size: 200% 100%;
+    background-position: 200% 0;
+    animation: shimmer 1.6s ease-in-out infinite;
+  }
   .themed-scope {
     background-color: var(--obx-bg);
     color: var(--obx-text);

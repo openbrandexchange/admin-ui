@@ -131,6 +131,8 @@
   "blocks": {
     "hero": "Grianghraf mór",
     "heroHint": "Grianghraf lánleithead le teideal, téacs agus cnaipe.",
+    "collections": "Bailiúcháin",
+    "collectionsHint": "Cártaí eagarthóireachta do gach drop nó bailiúchán, le grianghraf clúdaigh agus líon na n-earraí.",
     "tiles": "Tíleanna grianghraf",
     "tilesHint": "Idir dhá agus dhá ghrianghraf déag a thugann chuig codanna den chatalóg.",
     "text": "Téacs",

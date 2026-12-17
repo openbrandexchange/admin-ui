@@ -172,10 +172,10 @@ export function ProductTile({
   return (
     <article
       className={cx(
-        'group relative flex h-full flex-col rounded-[var(--radius-card)] transition-[box-shadow] duration-150',
+        'group relative flex h-full flex-col rounded-[var(--radius-card)] transition-shadow duration-150',
         boxed ? 'card overflow-hidden' : '-m-1 p-1',
-        // Tight rounded ring without offset overflow so adjacent selected tiles never collide across 14px gaps.
-        selected && (boxed ? 'ring-2 ring-accent ring-offset-1 ring-offset-stone-50' : 'ring-2 ring-accent'),
+        // Calm 1px selection outline + soft wash so selecting dozens of tiles stays quiet while remaining clear.
+        selected && 'bg-accent-soft/40 ring-1 ring-accent',
       )}
       onPointerEnter={(e) => {
         if (e.pointerType !== 'touch') scheduleWarm()
@@ -183,7 +183,7 @@ export function ProductTile({
       onPointerLeave={cancelWarm}
       onFocus={runWarm}
     >
-      <div className={cx('relative aspect-[3/4] overflow-hidden', boxed ? 'bg-[var(--img-bg)]' : 'img-frame')}>
+      <div className={cx('relative aspect-[3/4] overflow-hidden', boxed ? 'img-surface bg-[var(--img-bg)]' : 'img-frame')}>
         <Link to="/products/$id" params={{ id: product.id }} search={productSearch} className="block size-full" aria-label={ariaName}>
           {first ? (
             <>

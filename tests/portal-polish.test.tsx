@@ -191,7 +191,7 @@ describe('the catalogue stays where the reader is', () => {
     await waitFor(() => expect(within(line).getByText(/^1 article$/i)).toBeInTheDocument())
   })
 
-  it('always shows the selection’s count in the navigation, also at zero', async () => {
+  it('always shows the selection’s count in the navigation, also at zero, and lets the floating pill clear it inline', async () => {
     const r = await loginAs('retailer')
     const grid = await screen.findByRole('list', { name: /articles/i })
     const nav = screen.getAllByRole('navigation', { name: /portal|menu|navigation/i })[0]
@@ -201,6 +201,11 @@ describe('the catalogue stays where the reader is', () => {
     await r.user.click(within(grid).getAllByRole('checkbox', { name: /^select /i })[0])
     await waitFor(() => expect(link).toHaveTextContent(/^Selection1$/))
     expect(link).toHaveAccessibleName(/Selection\s*1/)
+    // Floating pill exposes both the Selection link and a direct one-click Clear button.
+    const clearBtn = await screen.findByRole('button', { name: /empty selection/i })
+    await r.user.click(clearBtn)
+    await waitFor(() => expect(link).toHaveTextContent(/^Selection0$/))
+    expect(screen.queryByRole('button', { name: /empty selection/i })).toBeNull()
   })
 })
 

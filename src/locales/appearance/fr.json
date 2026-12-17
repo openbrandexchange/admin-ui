@@ -131,6 +131,8 @@
   "blocks": {
     "hero": "Grand visuel",
     "heroHint": "Un visuel pleine largeur avec un titre, un texte et un bouton.",
+    "collections": "Collections",
+    "collectionsHint": "Cartes éditoriales pour chaque drop ou collection, avec photo de couverture et nombre d’articles.",
     "tiles": "Vignettes visuelles",
     "tilesHint": "De deux à douze visuels qui mènent à des parties du catalogue.",
     "text": "Texte",

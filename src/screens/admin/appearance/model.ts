@@ -108,6 +108,8 @@ export function newBlock(type: BlockType, lang: string): HomeBlock {
   switch (type) {
     case 'hero':
       return { id, type, title: { [lang]: '' }, align: 'left', height: 'large', overlay: 'dark' }
+    case 'collections':
+      return { id, type, max: 12 }
     case 'tiles':
       return { id, type, columns: 3, items: [{ title: null, link: null }, { title: null, link: null }, { title: null, link: null }] }
     case 'text':

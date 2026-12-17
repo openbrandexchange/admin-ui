@@ -131,6 +131,8 @@
   "blocks": {
     "hero": "Velika fotografija",
     "heroHint": "Fotografija preko cijele širine s naslovom, tekstom i gumbom.",
+    "collections": "Kolekcije",
+    "collectionsHint": "Uredničke kartice za svaki drop ili kolekciju s naslovnom fotografijom i brojem artikala.",
     "tiles": "Pločice s fotografijama",
     "tilesHint": "Od dvije do dvanaest fotografija koje vode do dijelova kataloga.",
     "text": "Tekst",

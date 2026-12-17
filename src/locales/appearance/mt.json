@@ -131,6 +131,8 @@
   "blocks": {
     "hero": "Ritratt kbir",
     "heroHint": "Ritratt mal-wisa’ kollu b’titlu, test u buttuna.",
+    "collections": "Kollezzjonijiet",
+    "collectionsHint": "Kards editorjali għal kull drop jew kollezzjoni, b’ritratt tal-qoxra u l-għadd ta’ oġġetti.",
     "tiles": "Madum tar-ritratti",
     "tilesHint": "Minn żewġ sa tnax-il ritratt li jwasslu għal partijiet tal-katalgu.",
     "text": "Test",

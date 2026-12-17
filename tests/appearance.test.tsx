@@ -166,6 +166,17 @@ describe('the themed showroom', () => {
     expect(within(dialog).getByRole('link', { name: 'Open article page' })).toBeInTheDocument()
   })
 
+  it('renders a collections start page block linking each drop to the catalog', async () => {
+    resetDb('seeded')
+    const home = db().settings.branding!.home as { blocks: Record<string, unknown>[] }
+    home.blocks.unshift({ id: 'drops', type: 'collections', title: { en: 'Drops' }, max: 6 })
+    await loginAs('retailer')
+    const list = await screen.findByRole('list', { name: 'Drops' })
+    const links = within(list).getAllByRole('link')
+    expect(links.length).toBeGreaterThan(0)
+    expect(links[0].getAttribute('href')).toMatch(/^\/catalog\?collection=/)
+  })
+
   it('opens an article by its article number (start page links)', async () => {
     resetDb('seeded')
     const r = await loginAs('retailer')

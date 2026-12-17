@@ -131,6 +131,8 @@
   "blocks": {
     "hero": "Large image",
     "heroHint": "A full-width image with a title, text and a button.",
+    "collections": "Collections",
+    "collectionsHint": "Editorial cards for each drop or collection, with cover photo and article count.",
     "tiles": "Image tiles",
     "tilesHint": "Two to twelve images that lead to parts of the catalog.",
     "text": "Text",

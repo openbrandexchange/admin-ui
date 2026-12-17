@@ -83,6 +83,15 @@ export interface WithCollectionShowcase {
   season?: string | null
   released_at?: string | null
 }
+/** An article featured in a campaign image ("Shop the look", additive). */
+export interface CollectionMediaArticle {
+  product_id: string
+  style_number: string
+  name?: LocalizedText | null
+  color_code?: string | null
+  color_name?: string | LocalizedText | null
+  thumb_url?: string | null
+}
 /** Optional collection-level campaign film, reels and stills (additive). */
 export interface CollectionMediaItem {
   id: string
@@ -94,6 +103,7 @@ export interface CollectionMediaItem {
   duration_seconds?: number | null
   width?: number | null
   height?: number | null
+  articles?: CollectionMediaArticle[]
 }
 export interface CollectionMediaResponse {
   items: CollectionMediaItem[]
