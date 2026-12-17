@@ -51,8 +51,12 @@ test('deep links survive a reload (SPA fallback + base href)', async ({ page }) 
   await expect(page.getByRole('heading', { name: 'Automatic upload', level: 1 })).toBeVisible()
 })
 
-test('the account language is used after login when the device has no choice', async ({ page }) => {
-  await logIn(page, admin)
+test('the brand default language and account language are used when the device has no choice', async ({ page }) => {
+  await page.goto('./login?mock=plain')
+  await expect(page.locator('html')).toHaveAttribute('lang', 'nl')
+  await page.getByLabel('E-mailadres').fill(admin.email)
+  await page.getByLabel('Wachtwoord', { exact: true }).fill(admin.password)
+  await page.getByRole('button', { name: 'Inloggen' }).click()
   await expect(page.getByRole('heading', { name: /hallo iris/i })).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('lang', 'nl')
 })

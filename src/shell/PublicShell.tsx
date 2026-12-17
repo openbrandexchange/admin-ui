@@ -39,7 +39,10 @@ export function PublicFrame({ branding, known = true, children }: { branding: Pu
   const title = usePortalTitle(branding)
   const theme = useResolvedTheme(branding?.theme, branding?.accent_color)
   // `known` is false only while the branding is still loading: the page then keeps the look it has.
-  useApplyBranding(theme, title.full, branding?.favicon_url, { known })
+  useApplyBranding(theme, title.full, branding?.favicon_url, {
+    known,
+    defaultLanguage: branding && !branding.setup_required ? branding.default_language : undefined,
+  })
   const login = branding?.login
   const image = brandingImageUrl(login?.background_image, login?.background_image_url)
   const split = login?.layout === 'split' && !!image

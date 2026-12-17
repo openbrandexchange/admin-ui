@@ -90,7 +90,8 @@ beforeEach(() => {
   localStorage.clear()
   resetPrefs()
   // The portal's default look (catalogue as the start page); tests of the themed showroom reset to 'seeded' themselves.
-  resetDb('plain')
+  const d = resetDb('plain')
+  if (d.settings.portal) d.settings.portal.default_language = 'en'
 })
 afterEach(() => cleanup())
 afterAll(() => server.close())

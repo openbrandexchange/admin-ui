@@ -134,6 +134,7 @@ describe('footer: Open Brand Exchange · hosted by …', () => {
   })
 
   it('shows it on the login page too, in the reader’s language', async () => {
+    localStorage.setItem('obx.lang', 'nl')
     await renderApp('/login', 'nl')
     await screen.findByLabelText(/e-mailadres/i)
     const f = await footer()
@@ -260,5 +261,29 @@ describe('the look is remembered between visits', () => {
     expect(back).toBeInTheDocument()
     await r.user.click(back)
     expect(await screen.findByLabelText(/email address/i)).toBeInTheDocument()
+  })
+
+  it('adopts the brand default_language on first visit when no device choice is stored', async () => {
+    db().settings.portal!.default_language = 'nl'
+    await renderApp('/login')
+    expect(await screen.findByLabelText(/e-mailadres/i)).toBeInTheDocument()
+    expect(document.documentElement.lang).toBe('nl')
+    expect(localStorage.getItem('obx.lang')).toBeNull()
+  })
+
+  it('adopts the account or brand default language on SSO entry without localStorage choice', async () => {
+    db().settings.portal!.default_language = 'nl'
+    db().sessionUserId = db().users.find((u) => u.role === 'retailer')!.id
+    await renderApp('/catalog')
+    expect(await screen.findByRole('list', { name: /artikelen/i })).toBeInTheDocument()
+    expect(document.documentElement.lang).toBe('nl')
+  })
+
+  it('keeps an explicit device language choice over branding default_language', async () => {
+    db().settings.portal!.default_language = 'nl'
+    localStorage.setItem('obx.lang', 'en')
+    await renderApp('/login')
+    expect(await screen.findByLabelText(/email address/i)).toBeInTheDocument()
+    expect(document.documentElement.lang).toBe('en')
   })
 })
