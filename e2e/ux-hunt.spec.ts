@@ -208,7 +208,7 @@ const PORTAL: Screen[] = [
     path: './products/MN-1001',
     name: 'article page, image full screen',
     prepare: async (page) => {
-      await page.getByRole('button', { name: 'View image full screen' }).click()
+      await page.getByRole('button', { name: /View image full screen/ }).first().click()
       await page.getByRole('button', { name: 'Next image' }).waitFor()
     },
   },
