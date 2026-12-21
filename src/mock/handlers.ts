@@ -1066,7 +1066,7 @@ export const handlers = [
       admin(d)
       const q = url.searchParams.get('q')?.toLowerCase()
       const status = url.searchParams.get('status')
-      const list = d.retailers.filter((r) => (!q || `${r.name} ${r.reference ?? ''}`.toLowerCase().includes(q)) && (!status || r.status === status)).map((r) => retailerView(d, r))
+      const list = d.retailers.filter((r) => (!q || r.name.toLowerCase().includes(q)) && (!status || r.status === status)).map((r) => retailerView(d, r))
       return HttpResponse.json(page(list, url))
     }),
   ),
@@ -1076,7 +1076,7 @@ export const handlers = [
       admin(d)
       const b = await body<Partial<Retailer>>(request)
       if (!b.name?.trim()) throw stop(422, 'validation_failed', undefined, [{ pointer: '/name', obx_error: 'validation_failed', detail: 'Required.' }])
-      const r: Retailer = { id: newId(d, 'ret'), name: b.name, reference: b.reference ?? null, website: b.website ?? null, vat_number: b.vat_number ?? null, country: b.country ?? null, notes: b.notes ?? null, status: 'active', brand_ids: b.brand_ids ?? null, allow_original: b.allow_original ?? null, user_count: 0, api_client_count: 0, last_activity_at: null, created_at: nowIso() }
+      const r: Retailer = { id: newId(d, 'ret'), name: b.name, reference: null, website: b.website ?? null, vat_number: b.vat_number ?? null, country: b.country ?? null, notes: b.notes ?? null, status: 'active', brand_ids: b.brand_ids ?? null, allow_original: b.allow_original ?? null, user_count: 0, api_client_count: 0, last_activity_at: null, created_at: nowIso() }
       d.retailers.push(r)
       return HttpResponse.json(r, { status: 201 })
     }),
@@ -1128,7 +1128,7 @@ export const handlers = [
       const b = await body<{ retailer_id?: string; brand_ids?: string[] | null; invite_portal_user?: boolean; create_api_client?: boolean }>(request)
       let r = b.retailer_id ? d.retailers.find((x) => x.id === b.retailer_id) : undefined
       if (!r) {
-        r = { id: newId(d, 'ret'), name: a.retailer.name, reference: a.retailer.reference ?? null, website: a.retailer.website ?? null, vat_number: a.retailer.vat_number ?? null, country: a.retailer.country ?? null, notes: a.message ?? null, status: 'active', brand_ids: b.brand_ids ?? a.requested_brand_ids ?? null, allow_original: null, user_count: 0, api_client_count: 0, last_activity_at: null, created_at: nowIso() }
+        r = { id: newId(d, 'ret'), name: a.retailer.name, reference: null, website: a.retailer.website ?? null, vat_number: a.retailer.vat_number ?? null, country: a.retailer.country ?? null, notes: a.message ?? null, status: 'active', brand_ids: b.brand_ids ?? a.requested_brand_ids ?? null, allow_original: null, user_count: 0, api_client_count: 0, last_activity_at: null, created_at: nowIso() }
         d.retailers.push(r)
       }
       Object.assign(a, { status: 'approved', decided_at: nowIso(), retailer_id: r.id })
@@ -1691,7 +1691,7 @@ export const handlers = [
         const b = await body<{ retailer: { name: string; reference?: string | null; website?: string | null; vat_number?: string | null; country?: string | null }; contact: { name: string; email: string; phone?: string | null; language?: string | null }; access?: ('portal' | 'api')[]; requested_brand_ids?: string[] | null; message?: string | null }>(request)
         if (!d.settings.portal?.access_requests_enabled) throw stop(403, 'forbidden')
         if (!b.retailer?.name || !b.contact?.email) throw stop(422, 'validation_failed')
-        const a = { id: newId(d, 'arq'), status: 'pending' as const, created_at: nowIso(), decided_at: null, reason: null, retailer: { name: b.retailer.name, reference: b.retailer.reference ?? null, website: b.retailer.website ?? null, vat_number: b.retailer.vat_number ?? null, country: b.retailer.country ?? null }, contact: { name: b.contact.name, email: b.contact.email, phone: b.contact.phone ?? null, language: b.contact.language ?? null }, access: b.access ?? ['portal'], requested_brand_ids: b.requested_brand_ids ?? null, message: b.message ?? null, retailer_id: null, source_ip_country: null }
+        const a = { id: newId(d, 'arq'), status: 'pending' as const, created_at: nowIso(), decided_at: null, reason: null, retailer: { name: b.retailer.name, reference: null, website: b.retailer.website ?? null, vat_number: b.retailer.vat_number ?? null, country: b.retailer.country ?? null }, contact: { name: b.contact.name, email: b.contact.email, phone: b.contact.phone ?? null, language: b.contact.language ?? null }, access: b.access ?? ['portal'], requested_brand_ids: b.requested_brand_ids ?? null, message: b.message ?? null, retailer_id: null, source_ip_country: null }
         d.accessRequests.unshift(a)
         return HttpResponse.json({ id: a.id, status: 'pending', created_at: a.created_at, poll_url: `${d.settings.node?.public_url}/obx/v1/access-requests/${a.id}` }, { status: 201 })
       },

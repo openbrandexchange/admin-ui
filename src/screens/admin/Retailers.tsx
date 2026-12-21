@@ -68,7 +68,7 @@ export function RetailersScreen() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-medium">{r.name}</p>
                   <p className="text-xs text-stone-500">
-                    {[r.reference && t('retailers.ref', { ref: r.reference }), countryName(r.country, lang), t('retailers.accounts', { count: r.user_count ?? 0 }), t('retailers.keys', { count: r.api_client_count ?? 0 })].filter(Boolean).join(' · ')}
+                    {[countryName(r.country, lang), t('retailers.accounts', { count: r.user_count ?? 0 }), t('retailers.keys', { count: r.api_client_count ?? 0 })].filter(Boolean).join(' · ')}
                   </p>
                 </div>
                 <span className="text-xs text-stone-500">{r.last_activity_at ? formatRelative(r.last_activity_at, lang) : t('retailers.noActivity')}</span>

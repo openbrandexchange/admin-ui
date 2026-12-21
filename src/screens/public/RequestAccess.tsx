@@ -16,7 +16,7 @@ import { PublicCard } from './PublicCard'
 export function RequestAccessScreen() {
   const { t, i18n } = useTranslation()
   const branding = useBranding()
-  const [f, setF] = useState({ name: '', website: '', country: '', vat: '', reference: '', contact: '', email: '', phone: '', message: '' })
+  const [f, setF] = useState({ name: '', website: '', country: '', vat: '', contact: '', email: '', phone: '', message: '' })
   const [portal, setPortal] = useState(true)
   const [apiKey, setApiKey] = useState(false)
   const [brands, setBrands] = useState<string[]>([])
@@ -33,7 +33,6 @@ export function RequestAccessScreen() {
               website: withScheme(f.website) || null,
               country: f.country || null,
               vat_number: f.vat.trim() || null,
-              reference: f.reference.trim() || null,
             },
             contact: { name: f.contact.trim(), email: f.email.trim(), phone: f.phone.trim() || null, language: i18n.language },
             access: [...(portal ? ['portal' as const] : []), ...(apiKey ? ['api' as const] : [])],
@@ -109,10 +108,7 @@ export function RequestAccessScreen() {
                 </option>
               ))}
           </SelectField>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <TextField label={t('fields.vatNumber')} value={f.vat} onChange={set('vat')} />
-            <TextField label={t('fields.customerNumber')} hint={t('request.customerNumberHint')} value={f.reference} onChange={set('reference')} />
-          </div>
+          <TextField label={t('fields.vatNumber')} value={f.vat} onChange={set('vat')} />
         </fieldset>
         <fieldset className="space-y-4">
           <legend className="text-sm font-semibold text-stone-900">{t('request.contact')}</legend>
