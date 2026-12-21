@@ -8,6 +8,7 @@ import i18next from 'i18next'
 import { http, HttpResponse } from 'msw'
 import { initI18n } from '../src/i18n'
 import { CampaignScreen } from '../src/screens/portal/Campaign'
+import { CatalogScreen } from '../src/screens/portal/Catalog'
 import { CollectionMediaSection } from '../src/screens/portal/CollectionMedia'
 import { JoinScreen } from '../src/screens/public/Join'
 import { server } from './setup'
@@ -254,6 +255,115 @@ describe('CollectionMediaSection', () => {
     await waitFor(() => {
       expect(container.querySelector('section')).toBeNull()
     })
+  })
+
+  it('auto-shows campaign videos on /catalog when the portal only has a single collection', async () => {
+    server.use(
+      http.get('*/admin/api/portal/facets', () =>
+        HttpResponse.json({
+          brands: [],
+          item_types: [],
+          colors: [],
+          seasons: [{ value: 'SS27', count: 70 }],
+          collections: [{ value: 'SS27 Drop 1', count: 70, video_count: 4 }],
+          target_groups: [],
+        }),
+      ),
+      http.get('*/admin/api/portal/products', () => HttpResponse.json({ items: [], total: 0, next_cursor: null })),
+      http.get('*/admin/api/portal/collections/:collection/media', ({ params }) => {
+        if (decodeURIComponent(String(params.collection)) !== 'SS27 Drop 1') return new HttpResponse(null, { status: 404 })
+        return HttpResponse.json({
+          collection: 'SS27 Drop 1',
+          items: [
+            {
+              id: 'med_film',
+              kind: 'film',
+              title: 'SS27 Campaign Film',
+              url: 'https://cdn.example.com/film.mp4',
+              poster_url: 'https://cdn.example.com/film.jpg',
+              download_url: '/admin/api/portal/media/med_film/download?variant=social',
+              duration_seconds: 29,
+            },
+            {
+              id: 'med_reel',
+              kind: 'reel',
+              title: 'SS27 Teaser Reel',
+              url: 'https://cdn.example.com/reel.mp4',
+              poster_url: 'https://cdn.example.com/reel.jpg',
+              download_url: '/admin/api/portal/media/med_reel/download?variant=social',
+              duration_seconds: 13,
+            },
+          ],
+        })
+      }),
+    )
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const rootRoute = createRootRoute({ component: () => <Outlet /> })
+    const portalLayout = createRoute({ getParentRoute: () => rootRoute, id: 'portal', component: () => <Outlet /> })
+    const catalogRoute = createRoute({ getParentRoute: () => portalLayout, path: '/catalog', component: CatalogScreen })
+    const campaignRoute = createRoute({ getParentRoute: () => portalLayout, path: '/campaign/$collection', component: CampaignScreen })
+    const router = createRouter({
+      routeTree: rootRoute.addChildren([portalLayout.addChildren([catalogRoute, campaignRoute])]),
+      history: createMemoryHistory({ initialEntries: ['/catalog'] }),
+    })
+
+    render(
+      <I18nextProvider i18n={i18next}>
+        <QueryClientProvider client={qc}>
+          <RouterProvider router={router} />
+        </QueryClientProvider>
+      </I18nextProvider>,
+    )
+
+    expect(await screen.findByText('SS27 Campaign Film')).toBeInTheDocument()
+    expect(screen.getByText('1 film · 1 reel')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /View all/i })).toHaveAttribute('href', '/campaign/SS27%20Drop%201')
+  })
+
+  it('keeps /catalog without campaign media when multiple collections exist and none is chosen', async () => {
+    let mediaCalls = 0
+    server.use(
+      http.get('*/admin/api/portal/facets', () =>
+        HttpResponse.json({
+          brands: [],
+          item_types: [],
+          colors: [],
+          seasons: [{ value: 'SS27', count: 140 }],
+          collections: [
+            { value: 'SS27 Drop 1', count: 70, video_count: 4 },
+            { value: 'SS27 Drop 2', count: 70, video_count: 4 },
+          ],
+          target_groups: [],
+        }),
+      ),
+      http.get('*/admin/api/portal/products', () => HttpResponse.json({ items: [], total: 0, next_cursor: null })),
+      http.get('*/admin/api/portal/collections/:collection/media', () => {
+        mediaCalls += 1
+        return HttpResponse.json({ collection: 'SS27 Drop 1', items: [] })
+      }),
+    )
+
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const rootRoute = createRootRoute({ component: () => <Outlet /> })
+    const portalLayout = createRoute({ getParentRoute: () => rootRoute, id: 'portal', component: () => <Outlet /> })
+    const catalogRoute = createRoute({ getParentRoute: () => portalLayout, path: '/catalog', component: CatalogScreen })
+    const router = createRouter({
+      routeTree: rootRoute.addChildren([portalLayout.addChildren([catalogRoute])]),
+      history: createMemoryHistory({ initialEntries: ['/catalog'] }),
+    })
+
+    render(
+      <I18nextProvider i18n={i18next}>
+        <QueryClientProvider client={qc}>
+          <RouterProvider router={router} />
+        </QueryClientProvider>
+      </I18nextProvider>,
+    )
+
+    expect(await screen.findByRole('button', { name: /SS27 Drop 1/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /SS27 Drop 2/i })).toBeInTheDocument()
+    expect(mediaCalls).toBe(0)
   })
 })
 

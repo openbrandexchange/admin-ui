@@ -95,6 +95,14 @@ export function CatalogScreen() {
   const colorTiles = expandColorTiles(items, search.color)
   const total = products.data?.pages[0]?.total ?? 0
   const collections = allFacets.data?.collections ?? facets.data?.collections
+  // Show campaign media when one collection is chosen, or when the portal only has a single
+  // collection (where CollectionRail is hidden so the reader has no drop pill to click).
+  const campaignCollection =
+    search.collection?.length === 1
+      ? search.collection[0]
+      : !search.collection?.length && collections?.length === 1
+        ? collections[0].value
+        : undefined
 
   const selectAll = useMutation({
     mutationFn: async () => {
@@ -132,9 +140,9 @@ export function CatalogScreen() {
         </div>
       </div>
 
-      {search.collection?.length === 1 && (
+      {campaignCollection && (
         <Suspense fallback={null}>
-          <CollectionMediaSection collection={search.collection[0]} />
+          <CollectionMediaSection collection={campaignCollection} />
         </Suspense>
       )}
 
