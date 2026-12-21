@@ -54,7 +54,6 @@ function ApproveDialog({ req, onClose, onDone }: { req: AdminAccessRequest; onCl
           {matches.map((r) => (
             <option key={r.id} value={r.id}>
               {r.name}
-              {r.reference ? ` (${r.reference})` : ''}
             </option>
           ))}
         </SelectField>
@@ -143,7 +142,6 @@ function RequestCard({ req, onApproved }: { req: AdminAccessRequest; onApproved:
               req.retailer.website,
               req.retailer.country && countryName(req.retailer.country, lang),
               req.retailer.vat_number && t('requests.vat', { vat: req.retailer.vat_number }),
-              req.retailer.reference && t('retailers.ref', { ref: req.retailer.reference }),
             ]
               .filter(Boolean)
               .join(' · ')}

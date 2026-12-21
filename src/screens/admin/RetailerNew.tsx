@@ -11,12 +11,11 @@ import { ApiError } from '../../api/client'
 import { ErrorNote } from '../../ui/feedback'
 import { IconChevronLeft } from '../../ui/icons'
 
-/** Name, customer number, website, VAT, country, notes. Used for "add" and on the detail page. */
+/** Name, website, VAT, country, notes. Used for "add" and on the detail page. */
 export function RetailerFields({ initial, submitLabel, pending, error, saved, onSubmit }: { initial?: Retailer; submitLabel: string; pending: boolean; error: unknown; saved?: boolean; onSubmit: (v: RetailerInput) => void }) {
   const { t, i18n } = useTranslation()
   const [f, setF] = useState({
     name: initial?.name ?? '',
-    reference: initial?.reference ?? '',
     website: initial?.website ?? '',
     vat: initial?.vat_number ?? '',
     country: initial?.country ?? '',
@@ -34,12 +33,11 @@ export function RetailerFields({ initial, submitLabel, pending, error, saved, on
         e.preventDefault()
         setTouched(true)
         if (!f.name.trim() || (f.website.trim() && urlProblem(withScheme(f.website)))) return
-        onSubmit({ name: f.name.trim(), reference: f.reference.trim() || null, website: withScheme(f.website) || null, vat_number: f.vat.trim() || null, country: f.country || null, notes: f.notes.trim() || null })
+        onSubmit({ name: f.name.trim(), website: withScheme(f.website) || null, vat_number: f.vat.trim() || null, country: f.country || null, notes: f.notes.trim() || null })
       }}
     >
       <div className="grid gap-4 sm:grid-cols-2">
         <TextField label={t('fields.shopName')} value={f.name} onChange={set('name')} error={touched && !f.name.trim() ? t('validate.required') : null} />
-        <TextField label={t('fields.customerNumber')} hint={t('retailers.referenceHint')} value={f.reference} onChange={set('reference')} />
         <TextField label={t('fields.website')} type="url" value={f.website} onChange={set('website')} onBlur={() => setF({ ...f, website: withScheme(f.website) })} error={websiteErr} placeholder="https://" />
         <TextField label={t('fields.vatNumber')} value={f.vat} onChange={set('vat')} />
         <SelectField label={t('fields.country')} value={f.country} onChange={set('country')}>

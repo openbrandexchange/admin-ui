@@ -53,7 +53,7 @@ export function RetailerDetailScreen() {
       <AccessSection retailer={r} />
       <Keys retailer={r} />
       <Section title={t('retailers.details')}>
-        <RetailerFields key={r.name + r.reference} initial={r} submitLabel={t('common.save')} pending={m.update.isPending} error={m.update.error} saved={m.update.isSuccess} onSubmit={(patch) => m.update.mutate({ id: r.id, patch })} />
+        <RetailerFields key={r.id + r.name} initial={r} submitLabel={t('common.save')} pending={m.update.isPending} error={m.update.error} saved={m.update.isSuccess} onSubmit={(patch) => m.update.mutate({ id: r.id, patch })} />
       </Section>
       <Activity retailerId={r.id} />
       <Danger retailer={r} />

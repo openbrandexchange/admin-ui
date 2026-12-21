@@ -418,13 +418,13 @@ export function seedDb(showroom = true): MockDb {
   const outcome = applyImport(db, { csv: productsCsv, assetsCsv, manifest, defaultLang: 'en' })
 
   // Retailers, an account per retailer, a pending request, some history.
-  const shops: [string, string, string][] = [
-    ['Boutique Noordzee', 'NL', 'C-1042'],
-    ['Alpenhaus Mode', 'DE', 'C-2210'],
-    ['Maison Rivage', 'FR', 'C-3307'],
+  const shops: [string, string][] = [
+    ['Boutique Noordzee', 'NL'],
+    ['Alpenhaus Mode', 'DE'],
+    ['Maison Rivage', 'FR'],
   ]
-  for (const [name, country, ref] of shops) {
-    db.retailers.push({ id: newId(db, 'ret'), name, reference: ref, website: `https://${slug(name)}.example`, vat_number: null, country, notes: null, status: 'active', brand_ids: null, allow_original: null, user_count: 0, api_client_count: 0, last_activity_at: daysAgo(2), created_at: daysAgo(60) })
+  for (const [name, country] of shops) {
+    db.retailers.push({ id: newId(db, 'ret'), name, reference: null, website: `https://${slug(name)}.example`, vat_number: null, country, notes: null, status: 'active', brand_ids: null, allow_original: null, user_count: 0, api_client_count: 0, last_activity_at: daysAgo(2), created_at: daysAgo(60) })
   }
   const first = db.retailers[0]
   db.users.push({ id: 'usr_buyer', email: DEMO.retailer.email, name: 'Sanne Bakker', role: 'retailer', status: 'active', language: 'nl', retailer_id: first.id, last_login_at: daysAgo(2), invite_expires_at: null, created_at: daysAgo(59), password: DEMO.retailer.password })
