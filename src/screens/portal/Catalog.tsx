@@ -6,8 +6,9 @@ import type { PortalProductSummary } from '../../api/types'
 import { usePreview, useTheme } from '../../lib/branding'
 import { formatNumber } from '../../lib/format'
 import { usePref } from '../../lib/prefs'
+import { addToSelection } from '../../lib/selection'
 import type { Density } from '../../lib/theme'
-import { cleanFilter, facetsQuery, fetchAllProductIds, portalProductsQuery, toPortalFilter, useClearSelection, useSelection, useSetSelection, useViewer } from '../../queries/portal'
+import { cleanFilter, facetsQuery, fetchAllSelectionKeys, portalProductsQuery, toPortalFilter, useClearSelection, useSelectionToggle } from '../../queries/portal'
 import { catalogSearch, type CatalogSearch } from '../../router'
 import { Button, Segmented, cx } from '../../ui/controls'
 import { Dialog, EmptyState, ErrorNote, LoadMore, Notice } from '../../ui/feedback'
@@ -22,25 +23,7 @@ const CollectionMediaSection = lazy(() => import('./CollectionMedia').then((m) =
 
 export const toFilter = toPortalFilter
 
-const MAX_SELECTION = 1000
 const DENSITIES = ['compact', 'comfortable', 'editorial'] as const
-
-/** The selection as a set, with a toggle that respects the selection's limit. */
-export function useSelectionToggle() {
-  const viewer = useViewer()
-  const selection = useSelection()
-  const setSelection = useSetSelection()
-  const selected = new Set(selection.data?.product_ids ?? [])
-  const max = viewer.data?.limits?.selection_max_products ?? MAX_SELECTION
-  const [full, setFull] = useState(false)
-  const toggle = (id: string) => {
-    const next = selected.has(id) ? [...selected].filter((x) => x !== id) : [...selected, id]
-    setFull(next.length > max)
-    if (next.length > max) return
-    setSelection.mutate(next)
-  }
-  return { selected, toggle, full, max, error: setSelection.error, setSelection }
-}
 
 export function CatalogScreen() {
   const { t, i18n } = useTranslation()
@@ -54,7 +37,7 @@ export function CatalogScreen() {
   const facets = useQuery(facetsQuery(filter))
   // Unfiltered collections keep the drop rail stable in place while the reader filters or searches.
   const allFacets = useQuery(facetsQuery({}))
-  const { selected, toggle, full, max, error: toggleError, setSelection } = useSelectionToggle()
+  const { selected, isSelected, toggle, full, max, error: toggleError, setSelection } = useSelectionToggle()
   const clearSelection = useClearSelection()
   const [pref, setPref] = usePref<Density>('obx.density', DENSITIES, theme.density)
   // The brand's choice in the preview; the retailer's own choice in the portal.
@@ -94,6 +77,8 @@ export function CatalogScreen() {
   const items = products.data?.pages.flatMap((p) => p.items) ?? []
   const colorTiles = expandColorTiles(items, search.color)
   const total = products.data?.pages[0]?.total ?? 0
+  // "Select all" selects tiles (colours); until every page is here only the number of articles is known.
+  const selectable = products.hasNextPage ? total : colorTiles.length
   const collections = allFacets.data?.collections ?? facets.data?.collections
   // Show campaign media when one collection is chosen, or when the portal only has a single
   // collection (where CollectionRail is hidden so the reader has no drop pill to click).
@@ -106,10 +91,12 @@ export function CatalogScreen() {
 
   const selectAll = useMutation({
     mutationFn: async () => {
-      const ids = await fetchAllProductIds(filter, max)
-      const merged = [...new Set([...selected, ...ids])].slice(0, max)
-      await setSelection.mutateAsync(merged)
-      return merged.length
+      // Exactly the tiles of this filter: with "Olive" chosen, only the olive colours.
+      const keys = await fetchAllSelectionKeys(filter, max, (page) => expandColorTiles(page, search.color).map((tile) => tile.key))
+      const merged = addToSelection([...selected], keys)
+      const count = Math.min(merged.length, max)
+      await setSelection.mutateAsync(merged.slice(0, max))
+      return { count, capped: merged.length > max }
     },
   })
 
@@ -127,7 +114,7 @@ export function CatalogScreen() {
         <CollectionRail collections={collections} loading={allFacets.isPending && facets.isPending} search={search} onChange={update} />
         <div className="flex flex-wrap items-center gap-2 tabular-nums @5xl:ml-auto">
           <Button size="sm" className="h-9 px-3" onClick={() => selectAll.mutate()} loading={selectAll.isPending} disabled={!total}>
-            {t('portal.catalog.selectAll', { count: Math.min(total, max) })}
+            {t('portal.catalog.selectAll', { count: Math.min(selectable, max) })}
           </Button>
           <Button size="sm" className="h-9 px-3" onClick={() => setZipOpen(true)} disabled={!total}>
             <IconDownload size={16} />
@@ -188,7 +175,7 @@ export function CatalogScreen() {
         </div>
         {/* Zero layout shift on Select All: screen readers get the announcement, visual feedback lives on the tiles + header/floating selection badge. */}
         <p className="sr-only" role="status" aria-live="polite">
-          {selectAll.isSuccess ? t('portal.catalog.selectedAll', { count: selectAll.data }) : ''}
+          {selectAll.isSuccess ? t('portal.catalog.selectedAll', { count: selectAll.data.count }) : ''}
         </p>
         <ErrorNote error={selectAll.error ?? toggleError} />
 
@@ -212,8 +199,8 @@ export function CatalogScreen() {
                   product={product}
                   color={color}
                   density={density}
-                  selected={selected.has(product.id)}
-                  onToggle={() => toggle(product.id)}
+                  selected={isSelected({ id: product.id, color: color?.code })}
+                  onToggle={() => toggle({ id: product.id, color: color?.code, colors: product.colors.map((c) => c.code) })}
                   onQuickView={() => setQuick({ product, color: color?.code })}
                 />
               </li>
@@ -225,9 +212,9 @@ export function CatalogScreen() {
 
       {/* Floats over the page (no height of its own), so selecting or hitting the selection cap never shifts the grid. */}
       <div className="pointer-events-none sticky bottom-4 z-30 flex h-0 justify-center">
-        {(selected.size > 0 || full || (total > max && selectAll.isSuccess)) && (
+        {(selected.size > 0 || full || selectAll.data?.capped) && (
           <div className="pointer-events-auto absolute bottom-0 flex flex-col items-center gap-2">
-            {total > max && selectAll.isSuccess && <Notice tone="warn">{t('portal.catalog.selectionCap', { max })}</Notice>}
+            {selectAll.data?.capped && <Notice tone="warn">{t('portal.catalog.selectionCap', { max })}</Notice>}
             {full && <Notice tone="warn">{t('portal.catalog.selectionFull', { max })}</Notice>}
             {selected.size > 0 && (
               <div className="inline-flex items-center overflow-hidden rounded-full bg-accent text-accent-contrast shadow-lg transition-[opacity,translate,scale] duration-200 ease-out starting:translate-y-2 starting:opacity-0">
@@ -297,8 +284,8 @@ export function CatalogScreen() {
         summary={quick?.product ?? null}
         initialColor={quick?.color ?? null}
         onClose={() => setQuick(null)}
-        selected={!!quick && selected.has(quick.product.id)}
-        onToggle={() => quick && toggle(quick.product.id)}
+        isSelected={isSelected}
+        onToggle={toggle}
       />
     </div>
   )

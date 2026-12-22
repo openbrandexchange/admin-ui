@@ -18,12 +18,14 @@ The retailer portal, steadier and tighter. Two additive members a node may send 
 
 ### Changed
 
+- **The selection is per colour.** Ticking one colour of an article selects that colour only, in the catalogue, on the start page, in the quick view, on the article page (chosen colours carry a check mark), from a campaign photo and from an order. "Select all" selects the colours the filter shows. **A node has to support this before it serves this version:** `product_ids` of `GET`/`PUT /admin/api/portal/selection` and of a download job may now hold `{product id}::{colour code}` next to a plain product id, which still means every colour (docs/node-integration.md). A node that drops such keys cannot keep a selection of articles with several colours.
 - The retailer gallery follows the photo’s proportions and shows a thumbnail while the larger image loads. Portrait tiles and previews fill the frame with model photos, while the gallery keeps packshots fully visible.
 - **One page column.** The portal's header, pages and footer share one column of 96 rem, so the filter rail, the grid and the article page stay one block on a wide monitor. The header is one fixed height (60 px, 56 px on a phone); the filter rail is 14 rem; form and list pages (selection, downloads, order) read in a narrower column. Small tiles are five across at full width (were six), page titles use one size on every portal page, buttons give a slight press, and state changes animate named properties only.
 - The count of articles sits on one line with the chosen filters, above the grid; the selection's count is always in the navigation (a quiet 0 until something is chosen).
 
 ### Fixed
 
+- **"Request access" without a portal in the address** says that the link is incomplete, instead of claiming that the brand accepts no requests. A node that hosts several portals sends `portal_resolved` (`true` or `false`) in the public branding; without it the UI takes a branding with no brands, logo or open requests as "no portal". New texts `request.noPortalTitle` and `request.noPortal` in all 25 languages.
 - **Excel and CSV follow the filter.** "Article data" in the catalogue sends the whole filter, the collection included: with Drop 1 chosen the download holds Drop 1 only.
 - **Finished background zips download straight to disk** (a plain link) instead of being read into the browser's memory first, which failed for zips of several GB.
 - The background zip dialog no longer offers "Include article data (CSV)": the article data always goes along when the brand allows its export.

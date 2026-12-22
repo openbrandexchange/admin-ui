@@ -3,6 +3,7 @@ import { useQueries } from '@tanstack/react-query'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { localized } from '../../lib/localized'
+import { parseSelectionKey } from '../../lib/selection'
 import { portalProductQuery, useClearSelection, useDownloadJobs, useSelection, useSetSelection, useViewer } from '../../queries/portal'
 import { Button, Loading, Segmented, cx } from '../../ui/controls'
 import { ConfirmButton, EmptyState, ErrorNote, Notice } from '../../ui/feedback'
@@ -26,7 +27,10 @@ export function SelectionScreen() {
   const [jobOpen, setJobOpen] = useState(false)
   const ids = selection.data?.product_ids ?? []
   const jobCount = jobs.data?.items.length ?? 0
-  const products = useQueries({ queries: ids.slice(0, shown).map((id) => portalProductQuery(id)) })
+  const rows = ids.slice(0, shown).map((key) => ({ key, ...parseSelectionKey(key) }))
+  // Colours of the same article share one request.
+  const productIds = [...new Set(rows.map((r) => r.id))]
+  const products = useQueries({ queries: productIds.map((id) => portalProductQuery(id)) })
 
   if (selection.isPending) return <Loading />
   if (selection.isError) return <ErrorNote error={selection.error} onRetry={() => void selection.refetch()} />
@@ -107,24 +111,29 @@ export function SelectionScreen() {
           </div>
 
           <ul className="card divide-y divide-stone-100 overflow-hidden">
-            {ids.slice(0, shown).map((id, i) => {
-              const p = products[i]?.data
+            {rows.map(({ key, id, color }) => {
+              const product = products[productIds.indexOf(id)]
+              const p = product?.data
+              // One colour: its own photos and those the brand gave no colour.
+              const assets = p?.assets.filter((a) => !color || !a.color_code || a.color_code === color) ?? []
+              const thumb = assets.find((a) => a.color_code === color) ?? assets[0]
+              const colorName = color && (localized(p?.variants.find((v) => v.color.code === color)?.color.name, i18n.language) || color)
               return (
                 // Every row is two lines high from the start: the list keeps its height while the articles load one by one.
-                <li key={id} className="flex h-20 items-center gap-4 px-4">
+                <li key={key} className="flex h-20 items-center gap-4 px-4">
                   <div className="img-frame grid size-14 shrink-0 place-items-center overflow-hidden text-stone-400">
-                    {p?.assets[0] ? <FadeImg src={p.assets[0].renditions.thumb.url} alt="" className="size-full object-contain" loading="lazy" fallback={<IconImage />} /> : p ? <IconImage /> : null}
+                    {thumb ? <FadeImg src={thumb.renditions.thumb.url} alt="" className="size-full object-contain" loading="lazy" fallback={<IconImage />} /> : p ? <IconImage /> : null}
                   </div>
                   <div className="min-w-0 flex-1 space-y-1">
                     {p ? (
                       <>
-                        <Link to="/products/$id" params={{ id }} className="block truncate text-sm font-medium text-stone-900 hover:underline hover:underline-offset-4">
+                        <Link to="/products/$id" params={{ id }} search={color ? { color } : undefined} className="block truncate text-sm font-medium text-stone-900 hover:underline hover:underline-offset-4">
                           <span className="mr-2 text-xs font-normal text-stone-500 tabular-nums">{p.style_number}</span>
-                          {localized(p.name, i18n.language)}
+                          {[localized(p.name, i18n.language), colorName].filter(Boolean).join(' · ')}
                         </Link>
-                        <p className="text-xs text-stone-500 tabular-nums">{t('portal.tile.images', { count: p.assets.length })}</p>
+                        <p className="text-xs text-stone-500 tabular-nums">{t('portal.tile.images', { count: assets.length })}</p>
                       </>
-                    ) : products[i]?.isError ? (
+                    ) : product?.isError ? (
                       <span className="text-sm text-stone-500">{t('portal.selection.unavailable')}</span>
                     ) : (
                       <span role="status" aria-label={t('common.loading')} className="block space-y-2.5 py-1">
@@ -133,7 +142,7 @@ export function SelectionScreen() {
                       </span>
                     )}
                   </div>
-                  <Button size="sm" variant="ghost" className="size-10" onClick={() => setSelection.mutate(ids.filter((x) => x !== id))} aria-label={t('portal.selection.remove', { name: p?.style_number ?? id })}>
+                  <Button size="sm" variant="ghost" className="size-10" onClick={() => setSelection.mutate(ids.filter((x) => x !== key))} aria-label={t('portal.selection.remove', { name: [p?.style_number ?? id, colorName].filter(Boolean).join(' ') })}>
                     <IconTrash size={16} />
                   </Button>
                 </li>

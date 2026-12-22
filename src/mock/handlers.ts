@@ -21,6 +21,7 @@ import { formatCertifications, formatFeature, formatFootwear, formatMeasurement,
 import { formatMaterials, qualifierCodes } from '../lib/materials'
 import { VOCABULARIES, withTermNames } from './terms'
 import { gtinValid } from '../lib/validate'
+import { addToSelection, parseSelectionKey } from '../lib/selection'
 import { FEATURE_KEYS, MEASUREMENTS } from '../lib/vocab'
 import { applyImport, brandByKey, db, DEMO, newId, record, resetDb, save, slug, touch, type ManifestItem, type MockDb } from './db'
 import type { MockUser, Rec } from './types'
@@ -415,7 +416,7 @@ function publicBranding(d: MockDb): PublicBranding {
 }
 
 /** The portal's article data CSV: the import format's columns in its order (import-format.md §1.2). */
-function csvOf(d: MockDb, products: Rec[], delimiter: string) {
+function csvOf(d: MockDb, products: Rec[], delimiter: string, colorsOf: (p: Rec) => string[] | null = () => null) {
   const sep = delimiter === 'semicolon' ? ';' : ','
   const langs = d.settings.portal?.languages ?? ['en']
   const extraFeatures = [...new Set(products.flatMap((p) => Object.keys(p.data.features ?? {})))].filter((k) => !(FEATURE_KEYS as string[]).includes(k)).sort()
@@ -439,7 +440,8 @@ function csvOf(d: MockDb, products: Rec[], delimiter: string) {
       formatMaterials(x.materials), yesNo(x.contains_animal_origin), formatFootwear(x.footwear_materials), (x.care ?? []).map((c: { code: string }) => c.code).join('|'), x.country_of_origin, formatCertifications(x.certifications), x.dpp_url,
       ...featureCols.map((k) => formatFeature(x.features?.[k])),
     ]
-    for (const v of d.variants.filter((y) => y.data.product_external_id === p.external_id && y.status === 'published')) {
+    const colors = colorsOf(p)
+    for (const v of d.variants.filter((y) => y.data.product_external_id === p.external_id && y.status === 'published' && (!colors || colors.includes(y.data.color.code)))) {
       const files = d.assets.filter((a) => a.data.product_external_id === p.external_id && a.data.color_code === v.data.color.code && assetVisible(d, a)).map((a) => a.data.filename)
       const y = v.data
       lines.push([...productCells, v.external_id, y.gtin, y.sku, y.color.code, ...langs.map((l) => y.color.name?.[l]), y.color.family, y.color.supplier_color, y.size, y.size_length, y.size_system, ...MEASUREMENTS.map((k) => formatMeasurement(y.measurements, k)), files.join('|')].map(esc).join(sep))
@@ -1544,9 +1546,10 @@ export const handlers = [
       const b = await body<{ product_ids: string[] }>(request)
       if ((b.product_ids ?? []).length > 1000) throw stop(400, 'limit_exceeded', 'A selection holds at most 1000 articles.')
       const grant = grantBrandIds(d, u)
-      const ids = [...new Set(b.product_ids)].filter((id) => {
+      const ids = addToSelection([], b.product_ids).filter((key) => {
+        const { id, color } = parseSelectionKey(key)
         const p = d.products.find((x) => x.id === id)
-        return p && productVisible(d, p, grant)
+        return p && productVisible(d, p, grant) && (!color || portalSummary(d, p, u).colors.some((c) => c.code === color))
       })
       d.selections[u.id] = ids
       return HttpResponse.json({ product_ids: ids, image_count: imageCount(d, u, ids), updated_at: nowIso() })
@@ -1598,9 +1601,9 @@ export const handlers = [
       if (variant === 'original' && !allowOriginals(d, u)) throw stop(403, 'original_not_allowed')
       logEvent(d, u, { kind: 'selection_zip', variant: variant as never, product_id: null, asset_id: null, usage_event: null, files: n, bytes: null })
       const files: Record<string, string> = {}
-      for (const id of ids) {
-        const p = d.products.find((x) => x.id === id)!
-        for (const a of productDetail(d, p, u).assets) files[`${p.data.style_number}/${a.filename}`] = `mock ${variant}`
+      for (const key of ids) {
+        const p = d.products.find((x) => x.id === parseSelectionKey(key).id)!
+        for (const a of selectedAssets(d, u, key)) files[`${p.data.style_number}/${a.filename}`] = `mock ${variant}`
       }
       return zipResponse('selection.zip', files)
     }),
@@ -1610,9 +1613,13 @@ export const handlers = [
     route(({ d, url }) => {
       const u = me(d)
       if (!d.settings.portal?.allow_article_data_export) throw stop(403, 'forbidden')
-      const ids = new Set(d.selections[u.id] ?? [])
+      const keys = (d.selections[u.id] ?? []).map(parseSelectionKey)
+      const colorsOf = (p: Rec) => {
+        const mine = keys.filter((k) => k.id === p.id)
+        return mine.some((k) => !k.color) ? null : mine.map((k) => k.color!)
+      }
       logEvent(d, u, { kind: 'csv', variant: null, product_id: null, asset_id: null, usage_event: null, files: 0, bytes: null })
-      return new HttpResponse(csvOf(d, d.products.filter((p) => ids.has(p.id)), url.searchParams.get('delimiter') ?? 'comma'), { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="selection.csv"' } })
+      return new HttpResponse(csvOf(d, d.products.filter((p) => keys.some((k) => k.id === p.id)), url.searchParams.get('delimiter') ?? 'comma', colorsOf), { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="selection.csv"' } })
     }),
   ),
   http.get(
@@ -1709,11 +1716,15 @@ export const handlers = [
 
 type WebhookSubscriptionWithSecret = MockDb['webhooks'][number]
 
-function imageCount(d: MockDb, u: MockUser, ids: string[]) {
-  return ids.reduce((n, id) => {
-    const p = d.products.find((x) => x.id === id)
-    return n + (p ? productDetail(d, p, u).assets.length : 0)
-  }, 0)
+/** The photos behind one key of a selection: of one colour (with those without a colour), or of the whole article. */
+function selectedAssets(d: MockDb, u: MockUser, key: string) {
+  const { id, color } = parseSelectionKey(key)
+  const p = d.products.find((x) => x.id === id)
+  return p ? productDetail(d, p, u).assets.filter((a) => !color || !a.color_code || a.color_code === color) : []
+}
+
+function imageCount(d: MockDb, u: MockUser, keys: string[]) {
+  return keys.reduce((n, key) => n + selectedAssets(d, u, key).length, 0)
 }
 
 function advanceJob(j: MockDb['downloadJobs'][number]) {

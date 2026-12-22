@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
+import type { PublicBranding } from '../../api/types'
 import { protocolApi, req, ApiError } from '../../api/client'
 import { countryName } from '../../lib/format'
 import { emailProblem, urlProblem, withScheme } from '../../lib/validate'
@@ -11,6 +12,14 @@ import { Button, Checkbox, Loading, SelectField, TextArea, TextField } from '../
 import { ErrorNote, Notice } from '../../ui/feedback'
 import { IconChevronLeft } from '../../ui/icons'
 import { PublicCard } from './PublicCard'
+
+/**
+ * Whether the address names a brand's portal at all. A node that does not say so (`portal_resolved`)
+ * is taken to have none when nothing of a brand is known: that is no brand that closed its requests.
+ */
+export function portalResolved(b: PublicBranding): boolean {
+  return b.portal_resolved ?? !!(b.brands?.length || b.logo_url || b.access_requests_enabled)
+}
 
 /** Public form: a retailer asks the brand for access to the portal and/or an API key. */
 export function RequestAccessScreen() {
@@ -52,6 +61,15 @@ export function RequestAccessScreen() {
 
   if (branding.isPending) return <Loading />
   const b = branding.data
+  if (b && !portalResolved(b))
+    return (
+      <div className="space-y-4">
+        {backToLogin}
+        <PublicCard title={t('request.noPortalTitle')}>
+          <Notice>{t('request.noPortal')}</Notice>
+        </PublicCard>
+      </div>
+    )
   if (b && !b.access_requests_enabled)
     return (
       <div className="space-y-4">

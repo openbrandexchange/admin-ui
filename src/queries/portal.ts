@@ -1,9 +1,11 @@
 // Retailer portal server state. Admins get the same data as a preview.
+import { useState } from 'react'
 import { infiniteQueryOptions, keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, api, rawRequest, req } from '../api/client'
 import { splitCodes } from '../lib/validate'
 import { sinceDays } from '../lib/prefs'
-import type { CollectionMediaItem, CollectionMediaResponse, DownloadJobInput, GtinLookupResult, Problem, OrderLookupResult, PortalFilter, PortalViewer, ProductDetail, Selection } from '../api/types'
+import { isSelected, needsColors, toggleInSelection, type ColorRef } from '../lib/selection'
+import type { CollectionMediaItem, CollectionMediaResponse, DownloadJobInput, GtinLookupResult, Problem, OrderLookupResult, PortalFilter, PortalProductSummary, PortalViewer, ProductDetail, Selection } from '../api/types'
 
 export const PAGE_SIZE = 48
 
@@ -99,19 +101,21 @@ export const collectionMediaQuery = (collection: string) =>
   })
 
 /**
- * Every product id of a filter (for "select all"), paging through at most `max` results.
+ * The selection keys of every article of a filter (for "select all"). `keysOf` names the keys of
+ * one page's articles. Stops paging once there are more than `max`, so the caller can tell that
+ * not everything fits.
  */
-export async function fetchAllProductIds(filter: PortalFilter, max: number): Promise<string[]> {
-  const ids: string[] = []
+export async function fetchAllSelectionKeys(filter: PortalFilter, max: number, keysOf: (items: PortalProductSummary[]) => string[]): Promise<string[]> {
+  const keys: string[] = []
   let cursor: string | undefined
   do {
     const page = await req(() =>
       api.GET('/admin/api/portal/products', { params: { query: { ...cleanFilter(filter), cursor, limit: 200 } as never } }),
     )
-    ids.push(...page.items.map((p) => p.id))
+    keys.push(...keysOf(page.items))
     cursor = page.next_cursor ?? undefined
-  } while (cursor && ids.length < max)
-  return ids.slice(0, max)
+  } while (cursor && keys.length <= max)
+  return keys
 }
 
 // ---------------------------------------------------------------- selection (server-side, per user)
@@ -145,6 +149,41 @@ export function useSetSelection() {
     onSuccess: (sel) => qc.setQueryData(selectionQuery.queryKey, sel),
     onSettled: () => qc.invalidateQueries({ queryKey: viewerQuery.queryKey }),
   })
+}
+
+/** The colour codes in an article's detail: of its photos and of its sizes. */
+export const detailColors = (p: ProductDetail) => [...new Set([...p.assets.map((a) => a.color_code), ...p.variants.map((v) => v.color.code)])].filter((c): c is string => !!c)
+
+const MAX_SELECTION = 1000
+
+/** The selection per colour, with a toggle that respects the selection's limit. */
+export function useSelectionToggle() {
+  const qc = useQueryClient()
+  const viewer = useViewer()
+  const selection = useSelection()
+  const setSelection = useSetSelection()
+  const selected = new Set(selection.data?.product_ids ?? [])
+  const max = viewer.data?.limits?.selection_max_products ?? MAX_SELECTION
+  const [full, setFull] = useState(false)
+  const change = useMutation({
+    mutationFn: async (ref: ColorRef) => {
+      const { product_ids: keys } = await qc.ensureQueryData(selectionQuery)
+      // Taking one colour out of a whole article needs its other colours; not every page knows them.
+      const colors = needsColors(new Set(keys), ref) ? detailColors(await qc.fetchQuery(portalProductQuery(ref.id))) : ref.colors
+      const next = toggleInSelection(keys, { ...ref, colors })
+      setFull(next.length > max)
+      if (next.length <= max) await setSelection.mutateAsync(next)
+    },
+  })
+  return {
+    selected,
+    isSelected: (ref: ColorRef) => isSelected(selected, ref),
+    toggle: (ref: ColorRef) => change.mutate(ref),
+    full,
+    max,
+    error: change.error,
+    setSelection,
+  }
 }
 
 export function useClearSelection() {

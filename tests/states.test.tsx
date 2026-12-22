@@ -117,7 +117,7 @@ describe('retailer portal limits', () => {
     await waitFor(() => expect(db().selections.usr_buyer).toHaveLength(1))
     await r.router.navigate({ to: '/selection' })
     server.use(http.put('*/admin/api/portal/selection', unavailable))
-    await r.user.click(await screen.findByRole('button', { name: /remove mn-1001 from the selection/i }))
+    await r.user.click(await screen.findByRole('button', { name: /remove mn-1001 .+ from the selection/i }))
     expect(await screen.findByRole('alert')).toHaveTextContent(/temporarily unavailable|try again/i)
   })
 })

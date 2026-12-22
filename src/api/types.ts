@@ -18,7 +18,11 @@ export interface HostedBy {
   name: string
   url?: string | null
 }
-export type PublicBranding = S['PublicBranding'] & { hosted_by?: HostedBy | null }
+/**
+ * `portal_resolved` (additive): `false` when a node that hosts several portals could not tell from
+ * the address which one is meant; the rest of the branding is then the host's own, not a brand's.
+ */
+export type PublicBranding = S['PublicBranding'] & { hosted_by?: HostedBy | null; portal_resolved?: boolean }
 export type SetupInput = S['SetupInput']
 export type Settings = S['Settings']
 export type AdminProductSummary = S['AdminProductSummary']
@@ -116,6 +120,7 @@ export interface JoinLinkInfo {
 export type PortalProductSummary = Omit<S['PortalProductSummary'], 'colors'> & { colors: (S['PortalProductSummary']['colors'][number] & WithHex)[] }
 export type FacetValue = S['FacetValue'] & WithHex & WithCollectionShowcase
 export type Facets = { [K in keyof S['Facets']]: FacetValue[] }
+/** `product_ids`: articles (`{id}`, every colour) and single colours (`{id}::{colour code}`, additive; src/lib/selection.ts). */
 export type Selection = S['Selection']
 export type DownloadJob = S['DownloadJob']
 /**
