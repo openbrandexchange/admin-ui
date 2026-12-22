@@ -6,14 +6,14 @@ import type { Asset, ProductDetail } from '../../api/types'
 import { countryName, formatDate } from '../../lib/format'
 import { localized } from '../../lib/localized'
 import { humanize } from '../../lib/prefs'
-import { portalProductQuery, useSelection, useSetSelection, useViewer } from '../../queries/portal'
+import { portalProductQuery, useSelectionToggle, useViewer } from '../../queries/portal'
 import { swatchHex } from '../../lib/swatch'
 import { BELOW_HEADER, DETAIL_COLUMN, PAGE_TITLE } from '../../shell/layout'
 import { Badge, Button, cx } from '../../ui/controls'
 import { FadeImg, Skeleton, Swatch } from '../../ui/media'
 import { productImageClass } from './ProductImage'
 import { Gallery, byColour } from './Gallery'
-import { EmptyState, ErrorNote } from '../../ui/feedback'
+import { EmptyState, ErrorNote, Notice } from '../../ui/feedback'
 import { IconCheck, IconChevronLeft, IconPlus } from '../../ui/icons'
 import { AttributeList, FeatureList, LabelInfo, MeasurementsTable, SizesTable } from '../shared/ArticleData'
 import { DownloadButton, VariantHelp, VariantPicker, useVariant } from './DownloadTools'
@@ -87,8 +87,7 @@ function Product({ product, initialColor }: { product: ProductDetail; initialCol
   const navigate = useNavigate()
   const lang = i18n.language
   const viewer = useViewer()
-  const selection = useSelection()
-  const setSelection = useSetSelection()
+  const { isSelected, toggle, full, max, error: selectionError } = useSelectionToggle()
   const [variant] = useVariant()
   const groups = byColour(product.assets)
   // Include variant colours that have no photos yet so navigating to them preserves the chosen colour.
@@ -98,7 +97,9 @@ function Product({ product, initialColor }: { product: ProductDetail; initialCol
   const images = groups.get(colour) ?? []
   const [active, setActive] = useState(0)
   const brand = viewer.data?.brands.find((b) => b.id === product.brand_id)
-  const selected = selection.data?.product_ids.includes(product.id) ?? false
+  // The button selects the colour in view; photos without a colour stand for the whole article.
+  const refOf = (color: string) => ({ id: product.id, color, colors: colourCodes.filter(Boolean) })
+  const selected = isSelected(refOf(colour))
   const colourName = (code: string) => {
     const v = product.variants.find((x) => x.color.code === code)
     return (v && localized(v.color.name, lang)) || code || t('portal.product.allColours')
@@ -146,6 +147,8 @@ function Product({ product, initialColor }: { product: ProductDetail; initialCol
               {colourCodes.map((c) => {
                 const on = c === colour
                 const hex = colourHex(c)
+                const picked = isSelected(refOf(c))
+                const label = picked ? `${colourName(c)} (${t('portal.product.inSelection')})` : colourName(c)
                 const pick = () => {
                   setColour(c)
                   setActive(0)
@@ -153,14 +156,16 @@ function Product({ product, initialColor }: { product: ProductDetail; initialCol
                 }
                 if (swatches && hex)
                   return (
-                    <button key={c} type="button" role="radio" aria-checked={on} aria-label={colourName(c)} title={colourName(c)} onClick={pick} className="group/sw grid size-10 place-items-center rounded-full transition-[scale] duration-150 active:scale-[0.96]">
+                    <button key={c} type="button" role="radio" aria-checked={on} aria-label={label} title={label} onClick={pick} className="group/sw relative grid size-10 place-items-center rounded-full transition-[scale] duration-150 active:scale-[0.96]">
                       <Swatch hex={hex} size="lg" className={cx('outline-offset-2 transition-[outline-color] duration-150', on ? 'outline-2 outline-stone-900' : 'outline-2 outline-transparent group-hover/sw:outline-stone-300')} />
+                      {picked && <PickedMark />}
                     </button>
                   )
                 const thumb = groups.get(c)?.[0]
                 return (
-                  <button key={c} type="button" role="radio" aria-checked={on} aria-label={colourName(c)} title={colourName(c)} onClick={pick} className={cx('img-frame block aspect-[3/4] w-14 overflow-hidden border-2 transition-[border-color] duration-150', on ? 'border-stone-900' : 'border-transparent hover:border-stone-300')}>
+                  <button key={c} type="button" role="radio" aria-checked={on} aria-label={label} title={label} onClick={pick} className={cx('img-frame relative block aspect-[3/4] w-14 overflow-hidden border-2 transition-[border-color] duration-150', on ? 'border-stone-900' : 'border-transparent hover:border-stone-300')}>
                     {thumb ? <FadeImg src={thumb.renditions.thumb.url} alt="" className={productImageClass(thumb, 'thumb')} /> : <span className="block p-1 text-xs">{colourName(c)}</span>}
+                    {picked && <PickedMark />}
                   </button>
                 )
               })}
@@ -170,13 +175,7 @@ function Product({ product, initialColor }: { product: ProductDetail; initialCol
 
         <div className="card space-y-3 p-4">
           <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant={selected ? 'secondary' : 'primary'}
-              onClick={() => {
-                const ids = selection.data?.product_ids ?? []
-                setSelection.mutate(selected ? ids.filter((x) => x !== product.id) : [...ids, product.id])
-              }}
-            >
+            <Button variant={selected ? 'secondary' : 'primary'} onClick={() => toggle(refOf(colour))}>
               {selected ? <IconCheck size={16} /> : <IconPlus size={16} />}
               {selected ? t('portal.product.inSelection') : t('portal.product.addToSelection')}
             </Button>
@@ -186,6 +185,8 @@ function Product({ product, initialColor }: { product: ProductDetail; initialCol
               </DownloadButton>
             )}
           </div>
+          {full && <Notice tone="warn">{t('portal.catalog.selectionFull', { max })}</Notice>}
+          <ErrorNote error={selectionError} />
           <VariantPicker />
           <VariantHelp />
         </div>
@@ -199,6 +200,15 @@ function Product({ product, initialColor }: { product: ProductDetail; initialCol
         </div>
       )}
     </div>
+  )
+}
+
+/** On a colour that is in the selection. */
+function PickedMark() {
+  return (
+    <span aria-hidden="true" className="absolute right-0 bottom-0 grid size-4 place-items-center rounded-full bg-accent text-accent-contrast ring-2 ring-white">
+      <IconCheck size={10} />
+    </span>
   )
 }
 

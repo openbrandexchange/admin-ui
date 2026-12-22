@@ -12,7 +12,7 @@ import { Segmented, buttonClass, cx } from '../../ui/controls'
 import { EmptyState, ErrorNote } from '../../ui/feedback'
 import { IconChevronLeft, IconDownload, IconVideo } from '../../ui/icons'
 import { FadeImg, Skeleton } from '../../ui/media'
-import { useSelectionToggle } from './Catalog'
+import { useSelectionToggle } from '../../queries/portal'
 import { MediaLightbox, collectionMediaQuery, formatDuration, mediaSummaryCounts } from './CollectionMedia'
 
 type MediaTab = 'all' | 'film' | 'reel' | 'still'
@@ -24,7 +24,7 @@ export function CampaignScreen() {
   const { collection } = useParams({ from: '/portal/campaign/$collection' })
   const { play } = useSearch({ from: '/portal/campaign/$collection' })
   const query = useQuery(collectionMediaQuery(collection))
-  const { selected, toggle } = useSelectionToggle()
+  const { isSelected, toggle } = useSelectionToggle()
   const [tab, setTab] = useState<MediaTab>('all')
   // One active inline video (campaign film or reel) at a time; pre-seeded when arriving via `?play=`.
   const [playingId, setPlayingId] = useState<string | null>(play ?? null)
@@ -235,7 +235,7 @@ export function CampaignScreen() {
         </div>
       )}
 
-      <MediaLightbox items={stills} index={activeStill} onIndex={setActiveStill} selected={selected} onToggle={toggle} />
+      <MediaLightbox items={stills} index={activeStill} onIndex={setActiveStill} isSelected={isSelected} onToggle={toggle} />
     </div>
   )
 }

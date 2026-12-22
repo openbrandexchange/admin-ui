@@ -207,7 +207,7 @@ describe('retailer portal', () => {
     await waitFor(() => expect(db().selections.usr_buyer).toHaveLength(1))
     await r.user.click(screen.getByRole('link', { name: /1 article selected/i }))
     expect(await screen.findByRole('heading', { name: /your selection/i })).toBeInTheDocument()
-    expect(await screen.findByText(/1 article, 4 images/i)).toBeInTheDocument()
+    expect(await screen.findByText(/1 article, 2 images/i)).toBeInTheDocument()
   })
 
   it('sorts a pasted order into ready, photos to follow and not recognised', async () => {

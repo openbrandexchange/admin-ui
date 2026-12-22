@@ -6,6 +6,7 @@ import type { PortalProductSummary } from '../../api/types'
 import { useTheme } from '../../lib/branding'
 import { swatchHex } from '../../lib/swatch'
 import { localized } from '../../lib/localized'
+import { selectionKey } from '../../lib/selection'
 import type { Density } from '../../lib/theme'
 import { portalProductQuery } from '../../queries/portal'
 import { cx } from '../../ui/controls'
@@ -16,6 +17,7 @@ import { productImageClass } from './ProductImage'
 export type ProductColorSummary = PortalProductSummary['colors'][number]
 
 export interface ColorTileEntry {
+  /** Also the tile's key in the selection: one colour, or the whole article when it has only one. */
   key: string
   product: PortalProductSummary
   color?: ProductColorSummary
@@ -44,7 +46,7 @@ export function expandColorTiles(items: readonly PortalProductSummary[], activeC
     if (product.colors.length > 1) {
       const matched = wanted ? product.colors.filter((c) => colorMatchesFilter(c, wanted)) : product.colors
       const list = matched.length > 0 ? matched : product.colors
-      for (const color of list) out.push({ key: `${product.id}::${color.code}`, product, color })
+      for (const color of list) out.push({ key: selectionKey(product.id, color.code), product, color })
     } else {
       out.push({ key: product.id, product, color: product.colors[0] })
     }

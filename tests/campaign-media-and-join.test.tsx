@@ -243,7 +243,7 @@ describe('CollectionMediaSection', () => {
     const toggleBtn = within(dialog).getByRole('button', { name: /Add to selection: Linen Blazer/i })
     expect(toggleBtn).toHaveAttribute('aria-pressed', 'false')
     await user.click(toggleBtn)
-    await waitFor(() => expect(savedIds).toEqual(['prod_blazer']))
+    await waitFor(() => expect(savedIds).toEqual(['prod_blazer::SND']))
     expect(within(dialog).getByRole('button', { name: /In your selection: Linen Blazer/i })).toHaveAttribute('aria-pressed', 'true')
   })
 

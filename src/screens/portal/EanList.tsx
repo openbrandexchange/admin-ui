@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import type { LocalizedText, OrderLookupResult } from '../../api/types'
 import { localized } from '../../lib/localized'
+import { addToSelection, selectionKey } from '../../lib/selection'
 import { splitCodes } from '../../lib/validate'
 import { isOrderFile, useOrderLookup, useSelection, useSetSelection, useViewer } from '../../queries/portal'
 import { Badge, Button, CopyButton, cx } from '../../ui/controls'
@@ -122,6 +123,8 @@ function OrderResult({ result }: { result: OrderLookupResult }) {
   const [added, setAdded] = useState<number | null>(null)
   const { ready, coming_soon: soon, unknown } = result
   const productIds = [...new Set(ready.map((r) => r.product_id))]
+  // The ordered colours, not every colour of their articles.
+  const keys = addToSelection([], ready.map((r) => selectionKey(r.product_id, r.color_code)))
   const articleIds = ready.flatMap((r) => (r.article_id ? [r.article_id] : []))
   const images = ready.reduce((n, r) => n + (r.image_count ?? 0), 0)
 
@@ -146,11 +149,11 @@ function OrderResult({ result }: { result: OrderLookupResult }) {
                 loading={setSelection.isPending}
                 onClick={() => {
                   const current = selection.data?.product_ids ?? []
-                  setSelection.mutate([...new Set([...current, ...productIds])], { onSuccess: (s) => setAdded(s.product_ids.length - current.length) })
+                  setSelection.mutate(addToSelection(current, keys), { onSuccess: (s) => setAdded(Math.max(0, s.product_ids.length - current.length)) })
                 }}
               >
                 <IconPlus size={16} />
-                {t('portal.ean.addAll', { count: productIds.length })}
+                {t('portal.ean.addAll', { count: keys.length })}
               </Button>
             </div>
             <ErrorNote error={setSelection.error} />

@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next'
 import type { CollectionMediaArticle, CollectionMediaItem } from '../../api/types'
 import { apiUrl } from '../../api/client'
 import { localized } from '../../lib/localized'
+import { selectionKey, type ColorRef } from '../../lib/selection'
 import { collectionMediaQuery } from '../../queries/portal'
 import { buttonClass, cx } from '../../ui/controls'
 import { Dialog } from '../../ui/feedback'
@@ -276,14 +277,14 @@ export function MediaLightbox({
   items,
   index,
   onIndex,
-  selected,
+  isSelected,
   onToggle,
 }: {
   items: CollectionMediaItem[]
   index: number | null
   onIndex: (i: number | null) => void
-  selected?: ReadonlySet<string>
-  onToggle?: (productId: string) => void
+  isSelected?: (ref: ColorRef) => boolean
+  onToggle?: (ref: ColorRef) => void
 }) {
   const { t, i18n } = useTranslation()
   const item = index !== null ? items[index] : null
@@ -346,9 +347,10 @@ export function MediaLightbox({
                   {articles.map((a) => {
                     const name = localized(a.name, i18n.language) || a.style_number
                     const color = mediaArticleColor(a, i18n.language)
-                    const inSelection = !!selected?.has(a.product_id)
+                    const ref = { id: a.product_id, color: a.color_code }
+                    const inSelection = !!isSelected?.(ref)
                     return (
-                      <li key={`${a.product_id}::${a.color_code ?? ''}`} className="flex items-center gap-3 rounded-lg p-2 transition-colors hover:bg-white/20">
+                      <li key={selectionKey(a.product_id, a.color_code)} className="flex items-center gap-3 rounded-lg p-2 transition-colors hover:bg-white/20">
                         <Link
                           to="/products/$id"
                           params={{ id: a.product_id }}
@@ -373,7 +375,7 @@ export function MediaLightbox({
                             aria-pressed={inSelection}
                             aria-label={`${inSelection ? t('portal.product.inSelection') : t('portal.product.addToSelection')}: ${name}`}
                             title={inSelection ? t('portal.product.inSelection') : t('portal.product.addToSelection')}
-                            onClick={() => onToggle(a.product_id)}
+                            onClick={() => onToggle(ref)}
                             className={cx(
                               'inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none',
                               inSelection ? 'border-accent bg-accent text-accent-contrast' : 'border-white/25 bg-white/10 text-white hover:bg-white/20',

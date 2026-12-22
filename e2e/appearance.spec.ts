@@ -52,7 +52,7 @@ test('quick view: images, sizes and EANs, add to the selection, Escape returns f
   const dialog = page.getByRole('dialog', { name: 'Fine Merino Crew-Neck Sweater' })
   await expect(dialog.getByText('2000100101018')).toBeVisible()
   await dialog.getByRole('button', { name: 'Add to selection' }).click()
-  await expect(dialog.getByRole('button', { name: 'In your selection' })).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'In your selection', exact: true })).toBeVisible()
   await shot(page, 'showroom-quick-view', isMobile)
   await page.keyboard.press('Escape')
   await expect(dialog).toBeHidden()

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import type { Asset, PortalProductSummary } from '../../api/types'
 import { localized } from '../../lib/localized'
 import { humanize } from '../../lib/prefs'
+import type { ColorRef } from '../../lib/selection'
 import { portalProductQuery } from '../../queries/portal'
 import { swatchHex } from '../../lib/swatch'
 import { Button, buttonClass, cx } from '../../ui/controls'
@@ -15,18 +16,23 @@ import { ProductImage, productImageClass } from './ProductImage'
 import { SizesTable } from '../shared/ArticleData'
 import { byColour } from './Gallery'
 
+interface SelectionProps {
+  isSelected: (ref: ColorRef) => boolean
+  onToggle: (ref: ColorRef) => void
+}
+
 /** The essentials of an article without leaving the grid: images, key data, sizes and EANs. */
-export function QuickView({ summary, initialColor, onClose, selected, onToggle }: { summary: PortalProductSummary | null; initialColor?: string | null; onClose: () => void; selected: boolean; onToggle: () => void }) {
+export function QuickView({ summary, initialColor, onClose, isSelected, onToggle }: { summary: PortalProductSummary | null; initialColor?: string | null; onClose: () => void } & SelectionProps) {
   const { i18n } = useTranslation()
   const name = summary ? localized(summary.name, i18n.language) : ''
   return (
     <Dialog open={!!summary} onClose={onClose} title={name} size="xl" hideTitle>
-      {summary && <QuickViewBody key={`${summary.id}:${initialColor ?? ''}`} summary={summary} initialColor={initialColor} name={name} selected={selected} onToggle={onToggle} onClose={onClose} />}
+      {summary && <QuickViewBody key={`${summary.id}:${initialColor ?? ''}`} summary={summary} initialColor={initialColor} name={name} isSelected={isSelected} onToggle={onToggle} onClose={onClose} />}
     </Dialog>
   )
 }
 
-function QuickViewBody({ summary, initialColor, name, selected, onToggle, onClose }: { summary: PortalProductSummary; initialColor?: string | null; name: string; selected: boolean; onToggle: () => void; onClose: () => void }) {
+function QuickViewBody({ summary, initialColor, name, isSelected, onToggle, onClose }: { summary: PortalProductSummary; initialColor?: string | null; name: string; onClose: () => void } & SelectionProps) {
   const { t, i18n } = useTranslation()
   const lang = i18n.language
   const product = useQuery(portalProductQuery(summary.id))
@@ -37,6 +43,9 @@ function QuickViewBody({ summary, initialColor, name, selected, onToggle, onClos
   const codes = product.data ? [...new Set([...groups.keys(), ...variantCodes])] : summary.colors.map((c) => c.code)
   const [colour, setColour] = useState<string | null>(initialColor ?? null)
   const current = colour ?? codes[0] ?? ''
+  // The button selects the colour in view; photos without a colour stand for the whole article.
+  const refOf = (color: string): ColorRef => ({ id: summary.id, color, colors: codes.filter(Boolean) })
+  const selected = isSelected(refOf(current))
   const images = groups.get(current) ?? []
   const [active, setActive] = useState(0)
   const image = images[Math.min(active, Math.max(0, images.length - 1))]
@@ -124,6 +133,12 @@ function QuickViewBody({ summary, initialColor, name, selected, onToggle, onClos
                   >
                     {hex && <Swatch hex={hex} size="sm" onDark={c === current} />}
                     {colourName(c)}
+                    {isSelected(refOf(c)) && (
+                      <>
+                        <IconCheck size={14} />
+                        <span className="sr-only">({t('portal.product.inSelection')})</span>
+                      </>
+                    )}
                   </button>
                 )
               })}
@@ -151,7 +166,7 @@ function QuickViewBody({ summary, initialColor, name, selected, onToggle, onClos
           </>
         )}
         <div className="mt-auto flex flex-wrap gap-2 pt-2">
-          <Button variant={selected ? 'secondary' : 'primary'} onClick={onToggle}>
+          <Button variant={selected ? 'secondary' : 'primary'} onClick={() => onToggle(refOf(current))}>
             {selected ? <IconCheck size={16} /> : <IconPlus size={16} />}
             {selected ? t('portal.product.inSelection') : t('portal.product.addToSelection')}
           </Button>

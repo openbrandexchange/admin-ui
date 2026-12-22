@@ -8,12 +8,12 @@ import { brandingImageUrl, homeBlocks, portalText, usePreview } from '../../lib/
 import { formatNumber } from '../../lib/format'
 import { parseLink, queryFilter } from '../../lib/links'
 import { api, req } from '../../api/client'
-import { collectionMediaQuery, facetsQuery, portalProductsQuery, useViewer } from '../../queries/portal'
+import { collectionMediaQuery, facetsQuery, portalProductsQuery, useSelectionToggle, useViewer } from '../../queries/portal'
 import { PORTAL_CONTAINER } from '../../shell/layout'
 import { buttonClass, cx } from '../../ui/controls'
 import { IconArrowRight, IconVideo } from '../../ui/icons'
 import { FadeImg, Skeleton } from '../../ui/media'
-import { CatalogScreen, useSelectionToggle } from './Catalog'
+import { CatalogScreen } from './Catalog'
 import { useFacetLabel } from './Filters'
 import { ProductTile, TileSkeleton, expandColorTiles } from './ProductTile'
 import { QuickView } from './QuickView'
@@ -357,7 +357,7 @@ function Products({ block, text, first }: { block: ProductsBlock; text: T; first
   const blockFilter = queryFilter(block.query)
   const activeColors = Array.isArray(blockFilter.color) ? blockFilter.color : blockFilter.color ? [blockFilter.color] : undefined
   const colorTiles = expandColorTiles(items, activeColors)
-  const { selected, toggle } = useSelectionToggle()
+  const { isSelected, toggle } = useSelectionToggle()
   const [quick, setQuick] = useState<{ product: PortalProductSummary; color?: string } | null>(null)
   const viewAll = !block.style_numbers?.length ? `/catalog${block.query ? `?${block.query}` : ''}` : null
   if (!pending && !items.length) return null
@@ -388,8 +388,8 @@ function Products({ block, text, first }: { block: ProductsBlock; text: T; first
                   product={product}
                   color={color}
                   density="comfortable"
-                  selected={selected.has(product.id)}
-                  onToggle={() => toggle(product.id)}
+                  selected={isSelected({ id: product.id, color: color?.code })}
+                  onToggle={() => toggle({ id: product.id, color: color?.code, colors: product.colors.map((c) => c.code) })}
                   onQuickView={() => setQuick({ product, color: color?.code })}
                 />
               </li>
@@ -399,8 +399,8 @@ function Products({ block, text, first }: { block: ProductsBlock; text: T; first
         summary={quick?.product ?? null}
         initialColor={quick?.color ?? null}
         onClose={() => setQuick(null)}
-        selected={!!quick && selected.has(quick.product.id)}
-        onToggle={() => quick && toggle(quick.product.id)}
+        isSelected={isSelected}
+        onToggle={toggle}
       />
     </section>
   )
