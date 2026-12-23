@@ -159,6 +159,8 @@ export interface OrderLookupResult {
   ready: OrderLookupReady[]
   coming_soon: OrderLookupComingSoon[]
   unknown: { input: string }[]
+  /** Files a download of `ready` holds: a photo on two articles counts once. */
+  total_images?: number | null
 }
 export type GtinLookupResult = S['GtinLookupResult']
 export type Brand = S['Brand']

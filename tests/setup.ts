@@ -93,5 +93,9 @@ beforeEach(() => {
   const d = resetDb('plain')
   if (d.settings.portal) d.settings.portal.default_language = 'en'
 })
-afterEach(() => cleanup())
+afterEach(() => {
+  cleanup()
+  // An answer one test puts in place (`server.use`) never reaches the next one.
+  server.resetHandlers()
+})
 afterAll(() => server.close())

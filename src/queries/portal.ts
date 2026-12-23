@@ -213,14 +213,29 @@ export function fromGtinLookup(r: GtinLookupResult): OrderLookupResult {
   return { ready, coming_soon: [], unknown: r.results.filter((x) => x.status !== 'matched').map((x) => ({ input: x.input })) }
 }
 
-const ORDER_FILE = /\.(pdf|xlsx|xls|csv|txt)$/i
+/** The files a node reads an order from. */
+const ORDER_FILE = /\.(pdf|xlsx|xlsm|xlsb|xls|ods|csv|tsv|txt)$/i
+const TEXT_FILE = /\.(csv|tsv|txt)$/i
+/** Most pasted text a node takes. */
+export const ORDER_TEXT_MAX_BYTES = 2 * 1024 * 1024
+/** Codes per `gtin-lookup` call (the node's own limit when it says less). */
+const GTIN_LOOKUP_CHUNK = 2000
+
+/** A text file as Excel and shop software write it: UTF-8, or UTF-16 with its byte order mark. */
+async function readText(file: File): Promise<string> {
+  const bytes = new Uint8Array(await file.arrayBuffer())
+  const encoding = bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf-16le' : bytes[0] === 0xfe && bytes[1] === 0xff ? 'utf-16be' : 'utf-8'
+  return new TextDecoder(encoding).decode(bytes)
+}
+
+export const unsupportedFile = () => new ApiError(415, { obx_error: 'unsupported_media_type', status: 415, title: 'Unsupported Media Type' } as Problem)
 
 /**
  * Look up an order: pasted codes or a dropped file. Nodes without `order-lookup` (404) get the
  * codes through `gtin-lookup` as a list, so an article number is never cut into digit chunks;
  * a CSV or text file is read here for them, a PDF or workbook needs the node.
  */
-export async function lookupOrder({ text, file }: { text: string; file?: File | null }): Promise<OrderLookupResult> {
+export async function lookupOrder({ text, file, gtinLookupMax }: { text: string; file?: File | null; gtinLookupMax?: number }): Promise<OrderLookupResult> {
   let body: FormData | string
   if (file) {
     const form = new FormData()
@@ -231,17 +246,29 @@ export async function lookupOrder({ text, file }: { text: string; file?: File | 
   try {
     const res = await rawRequest('POST', '/admin/api/portal/order-lookup', { body, contentType: file ? undefined : 'application/json', headers: { Accept: 'application/json' } })
     const r = (await res.json()) as Partial<OrderLookupResult>
-    return { ready: r.ready ?? [], coming_soon: r.coming_soon ?? [], unknown: r.unknown ?? [] }
+    return { ready: r.ready ?? [], coming_soon: r.coming_soon ?? [], unknown: r.unknown ?? [], total_images: r.total_images }
   } catch (e) {
     if (!(e instanceof ApiError) || (e.status !== 404 && e.status !== 405)) throw e
   }
   let all = text
   if (file) {
-    if (!/\.(csv|txt)$/i.test(file.name)) throw new ApiError(415, { obx_error: 'unsupported_media_type', status: 415, title: 'Unsupported Media Type' } as Problem)
-    all += '\n' + (await file.text())
+    if (!TEXT_FILE.test(file.name)) throw unsupportedFile()
+    all += '\n' + (await readText(file))
   }
+  // A long order goes in parts: `gtin-lookup` takes a limited number of codes per call.
   const gtins = splitCodes(all)
-  return fromGtinLookup(await req(() => api.POST('/admin/api/portal/gtin-lookup', { body: { gtins } })))
+  const size = Math.max(1, Math.min(gtinLookupMax ?? GTIN_LOOKUP_CHUNK, GTIN_LOOKUP_CHUNK))
+  const found: GtinLookupResult = { results: [], products: [] }
+  const seen = new Set<string>()
+  for (let i = 0; i < Math.max(gtins.length, 1); i += size) {
+    const part = await req(() => api.POST('/admin/api/portal/gtin-lookup', { body: { gtins: gtins.slice(i, i + size) } }))
+    found.results.push(...part.results)
+    for (const p of part.products) if (!seen.has(p.id)) {
+      seen.add(p.id)
+      found.products.push(p)
+    }
+  }
+  return fromGtinLookup(found)
 }
 
 export const isOrderFile = (f: File) => ORDER_FILE.test(f.name)
