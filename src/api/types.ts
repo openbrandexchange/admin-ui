@@ -159,6 +159,10 @@ export interface OrderLookupResult {
   ready: OrderLookupReady[]
   coming_soon: OrderLookupComingSoon[]
   unknown: { input: string }[]
+  /** Files a download of `ready` holds: a photo on two articles counts once. */
+  total_images?: number | null
+  /** The article data a download holds, when the node says so; without it a CSV. */
+  data_formats?: ('csv' | 'xlsx')[] | null
 }
 export type GtinLookupResult = S['GtinLookupResult']
 export type Brand = S['Brand']

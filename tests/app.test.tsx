@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest'
-import { screen, waitFor, within } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { db, DEMO, resetDb } from '../src/mock/db'
 import { parseCsv } from '../src/mock/csv'
 import { readWorkbook } from '../src/mock/xlsx-read'
 import { workbookParts, zip } from '../src/lib/xlsx'
+import { lookupOrder } from '../src/queries/portal'
 import { server } from './setup'
 import { renderApp } from './render'
 
@@ -220,7 +221,8 @@ describe('retailer portal', () => {
     await r.user.click(screen.getByLabelText(/or paste article numbers/i))
     // An article number keeps its dash: never cut into "01219" and "62".
     await r.user.paste('MN-1001-NVY; 2000100101025\nMN-1002 NKS01219-62\tMN-1003-RST')
-    expect(screen.getByText(/5 codes recognised/i)).toBeInTheDocument()
+    // Pasted lines; what is a code is the node's to say.
+    expect(screen.getByText('Lines: 2')).toBeInTheDocument()
     await r.user.click(screen.getByRole('button', { name: /find my order/i }))
     const ready = await screen.findByRole('list', { name: /ready to download/i })
     // MN-1001 navy (two codes), MN-1002 in both its colours.
@@ -238,6 +240,7 @@ describe('retailer portal', () => {
     await r.user.click(screen.getByRole('button', { name: /download my order/i }))
     const dialog = await screen.findByRole('dialog')
     // Article data always goes along; there is no box to tick.
+    expect(within(dialog).getByText(/article data \(CSV, Excel\) is in the zip/i)).toBeInTheDocument()
     expect(within(dialog).queryByRole('checkbox')).toBeNull()
     await r.user.click(within(dialog).getByRole('button', { name: /prepare zip/i }))
     await waitFor(() => expect(sent).toHaveLength(1))
@@ -258,6 +261,86 @@ describe('retailer portal', () => {
     expect(await screen.findByText(/1 article added/i)).toBeInTheDocument()
   })
 
+  it('links an ordered colour to that colour, and counts the files of the download as the node does', async () => {
+    const line = (color: string) => ({ product_id: db().products.find((p) => p.data.style_number === 'MN-1002')!.id, article_id: `a-${color}`, style_number: 'MN-1002', name: { en: 'Coat' }, color_code: color, color_name: color, thumb_url: null, image_count: 4, inputs: [] })
+    // The same number twice (two colours of a held drop): both are listed.
+    const soon = { input: 'MN-1003', style_number: 'MN-1003', name: null, color_name: null, collection: null }
+    server.use(http.post('*/admin/api/portal/order-lookup', () => HttpResponse.json({ ready: [line('BLK'), line('OLV')], coming_soon: [soon, soon], unknown: [], total_images: 6 })))
+    const warnings = vi.spyOn(console, 'error').mockImplementation(() => {})
+    db().settings.portal!.allow_article_data_export = false
+    const r = await loginAs('retailer')
+    await screen.findByRole('list', { name: /articles/i })
+    await r.router.navigate({ to: '/ean' })
+    await r.user.click(await screen.findByLabelText(/or paste article numbers/i))
+    await r.user.paste('MN-1002')
+    await r.user.click(screen.getByRole('button', { name: /find my order/i }))
+    const ready = await screen.findByRole('list', { name: /ready to download/i })
+    const colours = within(ready).getAllByRole('link').map((a) => new URL((a as HTMLAnchorElement).href).searchParams.get('color'))
+    expect(colours).toEqual(['BLK', 'OLV'])
+    expect(within(screen.getByRole('list', { name: /photos to follow/i })).getAllByRole('listitem')).toHaveLength(2)
+    expect(warnings.mock.calls.flat().filter((w) => String(w).includes('same key'))).toEqual([])
+    warnings.mockRestore()
+    await r.user.click(screen.getByRole('button', { name: /download my order/i }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText(/6 images/i)).toBeInTheDocument()
+    // The brand switched its article data off: the dialog does not promise it.
+    expect(within(dialog).queryByText(/article data/i)).toBeNull()
+  })
+
+  it('takes an order of thousands of words, and stops only at the size a node takes', async () => {
+    const r = await loginAs('retailer')
+    await screen.findByRole('list', { name: /articles/i })
+    await r.router.navigate({ to: '/ean' })
+    const box = await screen.findByLabelText(/or paste article numbers/i)
+    const submit = screen.getByRole('button', { name: /find my order/i })
+    fireEvent.change(box, { target: { value: 'MN-1001-NVY Sweater Navy 2 4 6 49.95\n'.repeat(600) } })
+    expect(submit).toBeEnabled()
+    expect(screen.getByText('Lines: 600')).toBeInTheDocument()
+    fireEvent.change(box, { target: { value: 'é'.repeat(1024 * 1024 + 1) } })
+    expect(submit).toBeDisabled()
+    expect(screen.getByText(/more than allowed at once/i)).toBeInTheDocument()
+    fireEvent.change(box, { target: { value: '  \n ' } })
+    expect(submit).toBeDisabled()
+  })
+
+  it('says so when a dropped file is no order, and takes the files a node reads', async () => {
+    const r = await loginAs('retailer')
+    await screen.findByRole('list', { name: /articles/i })
+    await r.router.navigate({ to: '/ean' })
+    const zone = await screen.findByText(/drop your order here/i)
+    fireEvent.drop(zone, { dataTransfer: { files: [new File(['x'], 'order.docx')] } })
+    expect(await screen.findByRole('alert')).toHaveTextContent(/file type is not supported/i)
+    expect(screen.getByRole('button', { name: /find my order/i })).toBeDisabled()
+    for (const name of ['order.tsv', 'order.ods', 'order.XLSM', 'order.xlsb', 'order.pdf']) {
+      fireEvent.drop(screen.getByText(/drop your order here/i), { dataTransfer: { files: [new File(['x'], name)] } })
+      expect(await screen.findByText(name)).toBeInTheDocument()
+      expect(screen.queryByRole('alert')).toBeNull()
+      await r.user.click(screen.getByRole('button', { name: /remove file/i }))
+    }
+  })
+
+  it('sends a long order to an older node in parts, a UTF-16 file included', async () => {
+    server.use(http.post('*/admin/api/portal/order-lookup', () => HttpResponse.json({ obx_error: 'not_found', status: 404, title: 'x', type: 'x' }, { status: 404 })))
+    const sent: string[][] = []
+    server.use(
+      http.post('*/admin/api/portal/gtin-lookup', async ({ request }) => {
+        const { gtins } = (await request.json()) as { gtins: string[] }
+        sent.push(gtins)
+        return HttpResponse.json({ results: gtins.map((input) => ({ input, gtin: null, status: 'unmatched', product_id: null, variant_id: null })), products: [] })
+      }),
+    )
+    const text = Array.from({ length: 2500 }, (_, i) => `NKS${i}`).join('\r\n')
+    const utf16 = new Uint8Array(2 + text.length * 2)
+    utf16.set([0xff, 0xfe])
+    for (let i = 0; i < text.length; i++) utf16[2 + 2 * i] = text.charCodeAt(i)
+    const file = new File([utf16], 'order.tsv')
+    Object.assign(file, { arrayBuffer: () => read(file, 'bytes') })
+    const answer = await lookupOrder({ text: '', file })
+    expect(sent.map((s) => s.length)).toEqual([2000, 500])
+    expect(answer.unknown).toHaveLength(2500)
+    expect(answer.unknown[0]).toEqual({ input: 'NKS0' })
+  })
+
   it('falls back to the EAN lookup on a node without order lookup', async () => {
     server.use(http.post('*/admin/api/portal/order-lookup', () => HttpResponse.json({ obx_error: 'not_found', status: 404, title: 'x', type: 'x' }, { status: 404 })))
     const sent: unknown[] = []
@@ -276,6 +359,9 @@ describe('retailer portal', () => {
     expect(within(ready).getAllByRole('listitem')).toHaveLength(1)
     expect(within(screen.getByRole('list', { name: /not recognised/i })).getByText('NKS01219-62')).toBeInTheDocument()
     expect(sent[0]).toEqual({ gtins: ['2000100101018', '2000100101025', 'NKS01219-62'] })
+    // Such a node does not say what its zip holds: a CSV.
+    await r.user.click(screen.getByRole('button', { name: /download my order/i }))
+    expect(within(await screen.findByRole('dialog')).getByText(/article data \(CSV\) is in the zip/i)).toBeInTheDocument()
   })
 
   it('offers the web version first, even when originals are allowed', async () => {

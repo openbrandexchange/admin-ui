@@ -4,8 +4,7 @@ import { useTranslation } from 'react-i18next'
 import type { LocalizedText, OrderLookupResult } from '../../api/types'
 import { localized } from '../../lib/localized'
 import { addToSelection, selectionKey } from '../../lib/selection'
-import { splitCodes } from '../../lib/validate'
-import { isOrderFile, useOrderLookup, useSelection, useSetSelection, useViewer } from '../../queries/portal'
+import { ORDER_TEXT_MAX_BYTES, isOrderFile, unsupportedFile, useOrderLookup, useSelection, useSetSelection, useViewer } from '../../queries/portal'
 import { Badge, Button, CopyButton, cx } from '../../ui/controls'
 import { ErrorNote, Notice } from '../../ui/feedback'
 import { IconClock, IconDownload, IconFile, IconImage, IconPlus, IconUpload, IconX } from '../../ui/icons'
@@ -15,7 +14,8 @@ import { PAGE_TITLE, READING_COLUMN } from '../../shell/layout'
 /** A name the node sends as plain text or per language. */
 const text = (v: string | LocalizedText | null | undefined, lang: string) => (v ? (typeof v === 'string' ? v : localized(v, lang)) : null)
 
-const ACCEPT = '.pdf,.xlsx,.xls,.csv,.txt,application/pdf,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+const ACCEPT =
+  '.pdf,.xlsx,.xlsm,.xlsb,.xls,.ods,.csv,.tsv,.txt,application/pdf,text/csv,text/tab-separated-values,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.oasis.opendocument.spreadsheet'
 
 /**
  * Download an order: drop the order itself (PDF, Excel, CSV) or paste article numbers, style
@@ -28,8 +28,10 @@ export function EanListScreen() {
   const [file, setFile] = useState<File | null>(null)
   const lookup = useOrderLookup()
   const viewer = useViewer()
-  const codes = splitCodes(text)
-  const max = viewer.data?.limits?.gtin_lookup_max ?? 2000
+  // Pasted rows, not words: names, colours and quantities on a row are no codes of their own.
+  const lines = text.split('\n').filter((l) => l.trim()).length
+  // The node limits the text by size only: an order of a season has thousands of rows.
+  const tooLarge = text.length * 3 > ORDER_TEXT_MAX_BYTES && new Blob([text]).size > ORDER_TEXT_MAX_BYTES
   const result = lookup.data
 
   return (
@@ -42,7 +44,7 @@ export function EanListScreen() {
         className="card space-y-3 p-5"
         onSubmit={(e) => {
           e.preventDefault()
-          lookup.mutate({ text, file })
+          lookup.mutate({ text, file, gtinLookupMax: viewer.data?.limits?.gtin_lookup_max })
         }}
       >
         <DropZone file={file} onFile={setFile} />
@@ -60,10 +62,10 @@ export function EanListScreen() {
         />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p id="ean-count" className="text-xs text-stone-500" aria-live="polite">
-            {t('portal.ean.detected', { count: codes.length })}
-            {codes.length > max && <span className="ml-2 font-medium text-red-700">{t('portal.ean.tooMany', { max })}</span>}
+            {lines > 0 && t('portal.ean.lines', { lines })}
+            {tooLarge && <span className="ml-2 font-medium text-red-700">{t('errors.limit_exceeded')}</span>}
           </p>
-          <Button type="submit" variant="primary" loading={lookup.isPending} disabled={(!codes.length && !file) || codes.length > max}>
+          <Button type="submit" variant="primary" loading={lookup.isPending} disabled={(!lines && !file) || tooLarge}>
             {t('portal.ean.submit')}
           </Button>
         </div>
@@ -79,7 +81,12 @@ export function EanListScreen() {
 function DropZone({ file, onFile }: { file: File | null; onFile: (f: File | null) => void }) {
   const { t } = useTranslation()
   const [over, setOver] = useState(false)
-  const take = (f: File | undefined) => f && isOrderFile(f) && onFile(f)
+  const [refused, setRefused] = useState(false)
+  const take = (f: File | undefined) => {
+    if (!f) return
+    setRefused(!isOrderFile(f))
+    if (isOrderFile(f)) onFile(f)
+  }
   if (file)
     return (
       <div className="flex items-center gap-3 rounded-control border border-stone-200 bg-stone-50 px-3 py-2.5 text-sm">
@@ -91,27 +98,39 @@ function DropZone({ file, onFile }: { file: File | null; onFile: (f: File | null
       </div>
     )
   return (
-    <label
-      onDragOver={(e) => {
-        e.preventDefault()
-        setOver(true)
-      }}
-      onDragLeave={() => setOver(false)}
-      onDrop={(e) => {
-        e.preventDefault()
-        setOver(false)
-        take(e.dataTransfer.files[0])
-      }}
-      className={cx(
-        'flex cursor-pointer flex-col items-center gap-1 rounded-control border-2 border-dashed px-4 py-6 text-center transition-colors focus-within:ring-2 focus-within:ring-accent',
-        over ? 'border-accent bg-stone-50' : 'border-stone-300 hover:border-stone-500',
-      )}
-    >
-      <IconUpload size={22} className="text-stone-500" />
-      <span className="text-sm font-medium text-stone-800">{t('portal.ean.drop')}</span>
-      <span className="text-xs text-stone-500">{t('portal.ean.dropTypes')}</span>
-      <input type="file" accept={ACCEPT} className="sr-only" onChange={(e) => take(e.target.files?.[0])} />
-    </label>
+    <div className="space-y-2">
+      <label
+        onDragOver={(e) => {
+          e.preventDefault()
+          setOver(true)
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(e) => {
+          e.preventDefault()
+          setOver(false)
+          take(e.dataTransfer.files[0])
+        }}
+        className={cx(
+          'flex cursor-pointer flex-col items-center gap-1 rounded-control border-2 border-dashed px-4 py-6 text-center transition-colors focus-within:ring-2 focus-within:ring-accent',
+          over ? 'border-accent bg-stone-50' : 'border-stone-300 hover:border-stone-500',
+        )}
+      >
+        <IconUpload size={22} className="text-stone-500" />
+        <span className="text-sm font-medium text-stone-800">{t('portal.ean.drop')}</span>
+        <span className="text-xs text-stone-500">{t('portal.ean.dropTypes')}</span>
+        <input
+          type="file"
+          accept={ACCEPT}
+          className="sr-only"
+          onChange={(e) => {
+            take(e.target.files?.[0])
+            // The same file can be chosen again after it was removed or refused.
+            e.target.value = ''
+          }}
+        />
+      </label>
+      {refused && <ErrorNote error={unsupportedFile()} />}
+    </div>
   )
 }
 
@@ -126,7 +145,11 @@ function OrderResult({ result }: { result: OrderLookupResult }) {
   // The ordered colours, not every colour of their articles.
   const keys = addToSelection([], ready.map((r) => selectionKey(r.product_id, r.color_code)))
   const articleIds = ready.flatMap((r) => (r.article_id ? [r.article_id] : []))
-  const images = ready.reduce((n, r) => n + (r.image_count ?? 0), 0)
+  // The node's own count when it sends one: a photo on two ordered articles is one file.
+  const images = result.total_images ?? ready.reduce((n, r) => n + (r.image_count ?? 0), 0)
+  const viewer = useViewer()
+  const formats = (result.data_formats?.length ? result.data_formats : ['csv']).map((f) => (f === 'xlsx' ? 'Excel' : f.toUpperCase())).join(', ')
+  const about = [images ? t('portal.tile.images', { count: images }) : '', viewer.data?.permissions.article_data_export ? t('portal.ean.withData', { formats }) : '', t('portal.jobs.intro')]
 
   return (
     <section className="space-y-8" aria-labelledby="ean-results">
@@ -166,9 +189,9 @@ function OrderResult({ result }: { result: OrderLookupResult }) {
               </Notice>
             )}
             <ul className="grid grid-cols-2 gap-3 @3xl:grid-cols-3 @5xl:grid-cols-4" aria-label={t('portal.ean.ready')}>
-              {ready.map((r) => (
-                <li key={r.article_id ?? r.product_id} className="overflow-hidden rounded-xl border border-stone-200 bg-white">
-                  <Link to="/products/$id" params={{ id: r.product_id }} className="block">
+              {ready.map((r, i) => (
+                <li key={`${r.article_id ?? r.product_id}-${i}`} className="overflow-hidden rounded-xl border border-stone-200 bg-white">
+                  <Link to="/products/$id" params={{ id: r.product_id }} search={r.color_code ? { color: r.color_code } : undefined} className="block">
                     <div className="aspect-[4/5] bg-stone-100">
                       {r.thumb_url ? <img src={r.thumb_url} alt="" className="size-full object-contain" loading="lazy" /> : <IconImage className="m-auto mt-10 text-stone-400" />}
                     </div>
@@ -192,8 +215,8 @@ function OrderResult({ result }: { result: OrderLookupResult }) {
           </GroupTitle>
           <p className="text-xs text-stone-500">{t('portal.ean.soonHint')}</p>
           <ul className="card divide-y divide-stone-100" aria-label={t('portal.ean.soon')}>
-            {soon.map((s) => (
-              <li key={s.input} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm">
+            {soon.map((s, i) => (
+              <li key={`${s.input}-${i}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm">
                 <IconClock size={16} className="shrink-0 text-stone-400" />
                 <span className="font-mono text-xs text-stone-600">{s.input}</span>
                 <span className="min-w-0 flex-1 truncate">{[text(s.name, i18n.language), text(s.color_name, i18n.language)].filter(Boolean).join(' · ')}</span>
@@ -214,8 +237,8 @@ function OrderResult({ result }: { result: OrderLookupResult }) {
           </div>
           <p className="text-xs text-stone-500">{t('portal.ean.notFoundHint')}</p>
           <ul className="flex flex-wrap gap-1.5 font-mono text-xs" aria-label={t('portal.ean.unknown')}>
-            {unknown.map((r) => (
-              <li key={r.input} className="rounded bg-amber-50 px-1.5 py-0.5 text-amber-900">
+            {unknown.map((r, i) => (
+              <li key={`${r.input}-${i}`} className="rounded bg-amber-50 px-1.5 py-0.5 text-amber-900">
                 {r.input}
               </li>
             ))}
@@ -227,7 +250,7 @@ function OrderResult({ result }: { result: OrderLookupResult }) {
         open={jobOpen}
         onClose={() => setJobOpen(false)}
         title={t('portal.ean.download')}
-        description={images ? `${t('portal.tile.images', { count: images })} · ${t('portal.jobs.intro')}` : t('portal.jobs.intro')}
+        description={about.filter(Boolean).join(' · ')}
         input={{ source: 'products', product_ids: productIds, ...(articleIds.length ? { article_ids: articleIds } : {}) }}
       />
     </section>

@@ -1482,7 +1482,6 @@ export const handlers = [
       const multipart = (request.headers.get('Content-Type') ?? '').startsWith('multipart/')
       const parts = multipart ? await multipartText(request) : { text: (await body<{ text?: string }>(request)).text ?? '' }
       const codes = [...new Set(`${parts.text ?? ''}\n${parts.file ?? ''}`.split(/[\s,;|]+/).map((c) => c.replace(/^["']+|["']+$/g, '')).filter(Boolean))]
-      if (codes.length > 2000) throw stop(400, 'limit_exceeded', 'At most 2000 codes.')
       const grant = grantBrandIds(d, u)
       const known = (p: Rec) => {
         if (!grant) return true
@@ -1528,7 +1527,7 @@ export const handlers = [
           ready.set(id, line)
         }
       }
-      return HttpResponse.json({ ready: [...ready.values()], coming_soon: comingSoon, unknown })
+      return HttpResponse.json({ ready: [...ready.values()], coming_soon: comingSoon, unknown, total_images: [...ready.values()].reduce((n, r) => n + r.image_count, 0), data_formats: ['csv', 'xlsx'] })
     }),
   ),
   http.get(
