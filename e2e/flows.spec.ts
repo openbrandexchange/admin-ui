@@ -65,7 +65,7 @@ test.describe('retailer', () => {
     await page.goto('./ean')
     await expect(page.getByRole('heading', { name: 'Download your order', level: 1 })).toBeVisible()
     await page.getByLabel('Or paste article numbers, style numbers or EANs').fill('MN-1001-NVY; 2000100101025\nNKS01219-62')
-    await expect(page.getByText('3 codes recognised')).toBeVisible()
+    await expect(page.getByText('Lines: 2')).toBeVisible()
     await page.getByRole('button', { name: 'Find my order' }).click()
     await expect(page.getByRole('list', { name: 'Ready to download' }).getByRole('listitem')).toHaveCount(1)
     await expect(page.getByRole('list', { name: 'Not recognised' })).toHaveText('NKS01219-62')
@@ -83,6 +83,8 @@ test.describe('retailer', () => {
   test('drops an order file on the order page', async ({ page }) => {
     await logIn(page, buyer)
     await page.goto('./ean')
+    await page.locator('input[type=file]').setInputFiles({ name: 'order.docx', mimeType: 'application/msword', buffer: Buffer.from('x') })
+    await expect(page.getByRole('alert')).toHaveText('This file type is not supported.')
     await page.locator('input[type=file]').setInputFiles({ name: 'order.csv', mimeType: 'text/csv', buffer: Buffer.from('article;qty\nMN-1002-BLK;4\nMN-1003;2\n') })
     await expect(page.getByText('order.csv')).toBeVisible()
     await page.getByRole('button', { name: 'Find my order' }).click()
