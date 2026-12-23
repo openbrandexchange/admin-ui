@@ -1131,7 +1131,7 @@
       "soon": "A fotók később érkeznek",
       "soonHint": "A márka ismeri ezeket a termékeket. A fotók a megadott kollekcióval érkeznek.",
       "unknown": "Nem felismert",
-      "withData": "A termékadatok (CSV és Excel) a zipben vannak.",
+      "withData": "A termékadatok ({{formats}}) a zipben vannak.",
       "download": "Rendelésem letöltése"
     },
     "jobs": {

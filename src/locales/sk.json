@@ -1185,7 +1185,7 @@
       "soon": "Fotografie budú nasledovať",
       "soonHint": "Značka tento tovar pozná. Fotografie prídu s uvedenou kolekciou.",
       "unknown": "Nerozpoznané",
-      "withData": "Údaje o tovare (CSV a Excel) sú v zipe.",
+      "withData": "Údaje o tovare ({{formats}}) sú v zipe.",
       "download": "Stiahnuť moju objednávku"
     },
     "jobs": {

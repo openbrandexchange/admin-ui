@@ -1131,7 +1131,7 @@
       "soon": "Kuvat tulossa",
       "soonHint": "Merkki tuntee nämä tuotteet. Kuvat tulevat mainitun malliston mukana.",
       "unknown": "Ei tunnistettu",
-      "withData": "Tuotetiedot (CSV ja Excel) ovat zip-tiedostossa.",
+      "withData": "Tuotetiedot ({{formats}}) ovat zip-tiedostossa.",
       "download": "Lataa tilaukseni"
     },
     "jobs": {

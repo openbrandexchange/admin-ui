@@ -1527,7 +1527,7 @@ export const handlers = [
           ready.set(id, line)
         }
       }
-      return HttpResponse.json({ ready: [...ready.values()], coming_soon: comingSoon, unknown, total_images: [...ready.values()].reduce((n, r) => n + r.image_count, 0) })
+      return HttpResponse.json({ ready: [...ready.values()], coming_soon: comingSoon, unknown, total_images: [...ready.values()].reduce((n, r) => n + r.image_count, 0), data_formats: ['csv', 'xlsx'] })
     }),
   ),
   http.get(

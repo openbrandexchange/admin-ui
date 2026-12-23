@@ -1185,7 +1185,7 @@
       "soon": "Fotografie budou následovat",
       "soonHint": "Značka tyto artikly zná. Fotografie přijdou s uvedenou kolekcí.",
       "unknown": "Nerozpoznáno",
-      "withData": "Údaje o artiklech (CSV a Excel) jsou v zipu.",
+      "withData": "Údaje o artiklech ({{formats}}) jsou v zipu.",
       "download": "Stáhnout mou objednávku"
     },
     "jobs": {

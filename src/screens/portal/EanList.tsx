@@ -148,7 +148,8 @@ function OrderResult({ result }: { result: OrderLookupResult }) {
   // The node's own count when it sends one: a photo on two ordered articles is one file.
   const images = result.total_images ?? ready.reduce((n, r) => n + (r.image_count ?? 0), 0)
   const viewer = useViewer()
-  const about = [images ? t('portal.tile.images', { count: images }) : '', viewer.data?.permissions.article_data_export ? t('portal.ean.withData') : '', t('portal.jobs.intro')]
+  const formats = (result.data_formats?.length ? result.data_formats : ['csv']).map((f) => (f === 'xlsx' ? 'Excel' : f.toUpperCase())).join(', ')
+  const about = [images ? t('portal.tile.images', { count: images }) : '', viewer.data?.permissions.article_data_export ? t('portal.ean.withData', { formats }) : '', t('portal.jobs.intro')]
 
   return (
     <section className="space-y-8" aria-labelledby="ean-results">

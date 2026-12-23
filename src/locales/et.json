@@ -1131,7 +1131,7 @@
       "soon": "Fotod tulekul",
       "soonHint": "Kaubamärk tunneb neid tooteid. Fotod tulevad koos märgitud kollektsiooniga.",
       "unknown": "Ei tuvastatud",
-      "withData": "Tooteandmed (CSV ja Excel) on zip-failis.",
+      "withData": "Tooteandmed ({{formats}}) on zip-failis.",
       "download": "Laadi minu tellimus alla"
     },
     "jobs": {

@@ -1131,7 +1131,7 @@
       "soon": "Photos to follow",
       "soonHint": "The brand knows these articles. Their photos come with the collection shown.",
       "unknown": "Not recognised",
-      "withData": "The article data (CSV and Excel) is in the zip.",
+      "withData": "The article data ({{formats}}) is in the zip.",
       "download": "Download my order"
     },
     "jobs": {

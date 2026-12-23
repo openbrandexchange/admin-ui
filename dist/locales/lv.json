@@ -1158,7 +1158,7 @@
       "soon": "Fotoattēli sekos",
       "soonHint": "Zīmols zina šīs preces. Fotoattēli nāks kopā ar norādīto kolekciju.",
       "unknown": "Nav atpazīti",
-      "withData": "Preču dati (CSV un Excel) ir zip failā.",
+      "withData": "Preču dati ({{formats}}) ir zip failā.",
       "download": "Lejupielādēt manu pasūtījumu"
     },
     "jobs": {

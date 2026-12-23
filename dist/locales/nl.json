@@ -1131,7 +1131,7 @@
       "soon": "Foto's volgen nog",
       "soonHint": "Het merk kent deze artikelen. De foto's komen met de collectie die erbij staat.",
       "unknown": "Niet herkend",
-      "withData": "De artikeldata (CSV en Excel) zit in de zip.",
+      "withData": "De artikeldata ({{formats}}) zit in de zip.",
       "download": "Download mijn bestelling"
     },
     "jobs": {

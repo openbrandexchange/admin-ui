@@ -240,7 +240,7 @@ describe('retailer portal', () => {
     await r.user.click(screen.getByRole('button', { name: /download my order/i }))
     const dialog = await screen.findByRole('dialog')
     // Article data always goes along; there is no box to tick.
-    expect(within(dialog).getByText(/article data \(CSV and Excel\) is in the zip/i)).toBeInTheDocument()
+    expect(within(dialog).getByText(/article data \(CSV, Excel\) is in the zip/i)).toBeInTheDocument()
     expect(within(dialog).queryByRole('checkbox')).toBeNull()
     await r.user.click(within(dialog).getByRole('button', { name: /prepare zip/i }))
     await waitFor(() => expect(sent).toHaveLength(1))
@@ -359,6 +359,9 @@ describe('retailer portal', () => {
     expect(within(ready).getAllByRole('listitem')).toHaveLength(1)
     expect(within(screen.getByRole('list', { name: /not recognised/i })).getByText('NKS01219-62')).toBeInTheDocument()
     expect(sent[0]).toEqual({ gtins: ['2000100101018', '2000100101025', 'NKS01219-62'] })
+    // Such a node does not say what its zip holds: a CSV.
+    await r.user.click(screen.getByRole('button', { name: /download my order/i }))
+    expect(within(await screen.findByRole('dialog')).getByText(/article data \(CSV\) is in the zip/i)).toBeInTheDocument()
   })
 
   it('offers the web version first, even when originals are allowed', async () => {

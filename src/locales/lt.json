@@ -1185,7 +1185,7 @@
       "soon": "Nuotraukos bus vėliau",
       "soonHint": "Prekės ženklas žino šias prekes. Nuotraukos atkeliaus su nurodyta kolekcija.",
       "unknown": "Neatpažinta",
-      "withData": "Prekių duomenys (CSV ir Excel) yra zip faile.",
+      "withData": "Prekių duomenys ({{formats}}) yra zip faile.",
       "download": "Atsisiųsti mano užsakymą"
     },
     "jobs": {

@@ -1158,7 +1158,7 @@
       "soon": "Fotografije stižu",
       "soonHint": "Marka poznaje ove artikle. Fotografije stižu s navedenom kolekcijom.",
       "unknown": "Nije prepoznato",
-      "withData": "Podaci o artiklima (CSV i Excel) nalaze se u zipu.",
+      "withData": "Podaci o artiklima ({{formats}}) nalaze se u zipu.",
       "download": "Preuzmi moju narudžbu"
     },
     "jobs": {

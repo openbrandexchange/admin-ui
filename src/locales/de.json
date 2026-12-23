@@ -1131,7 +1131,7 @@
       "soon": "Fotos folgen",
       "soonHint": "Die Marke kennt diese Artikel. Die Fotos kommen mit der angegebenen Kollektion.",
       "unknown": "Nicht erkannt",
-      "withData": "Die Artikeldaten (CSV und Excel) sind in der Zip-Datei enthalten.",
+      "withData": "Die Artikeldaten ({{formats}}) sind in der Zip-Datei enthalten.",
       "download": "Meine Bestellung herunterladen"
     },
     "jobs": {

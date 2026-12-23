@@ -246,7 +246,7 @@ export async function lookupOrder({ text, file, gtinLookupMax }: { text: string;
   try {
     const res = await rawRequest('POST', '/admin/api/portal/order-lookup', { body, contentType: file ? undefined : 'application/json', headers: { Accept: 'application/json' } })
     const r = (await res.json()) as Partial<OrderLookupResult>
-    return { ready: r.ready ?? [], coming_soon: r.coming_soon ?? [], unknown: r.unknown ?? [], total_images: r.total_images }
+    return { ready: r.ready ?? [], coming_soon: r.coming_soon ?? [], unknown: r.unknown ?? [], total_images: r.total_images, data_formats: r.data_formats }
   } catch (e) {
     if (!(e instanceof ApiError) || (e.status !== 404 && e.status !== 405)) throw e
   }

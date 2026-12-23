@@ -1212,7 +1212,7 @@
       "soon": "Ir-ritratti ġejjin",
       "soonHint": "Il-brand jaf dawn l-oġġetti. Ir-ritratti jaslu mal-kollezzjoni murija.",
       "unknown": "Mhux magħrufa",
-      "withData": "Id-dettalji tal-oġġetti (CSV u Excel) jinsabu fiż-zip.",
+      "withData": "Id-dettalji tal-oġġetti ({{formats}}) jinsabu fiż-zip.",
       "download": "Niżżel l-ordni tiegħi"
     },
     "jobs": {

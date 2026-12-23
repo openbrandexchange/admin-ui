@@ -1158,7 +1158,7 @@
       "soon": "Fotografiile urmează",
       "soonHint": "Marca știe aceste articole. Fotografiile vin odată cu colecția indicată.",
       "unknown": "Nerecunoscute",
-      "withData": "Datele despre articole (CSV și Excel) sunt în zip.",
+      "withData": "Datele despre articole ({{formats}}) sunt în zip.",
       "download": "Descarcă comanda mea"
     },
     "jobs": {

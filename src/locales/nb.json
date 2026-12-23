@@ -1131,7 +1131,7 @@
       "soon": "Bilder kommer",
       "soonHint": "Merket kjenner disse varene. Bildene kommer med kolleksjonen som vises.",
       "unknown": "Ikke gjenkjent",
-      "withData": "Varedata (CSV og Excel) er med i zip-filen.",
+      "withData": "Varedata ({{formats}}) er med i zip-filen.",
       "download": "Last ned bestillingen min"
     },
     "jobs": {
