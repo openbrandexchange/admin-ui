@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useSearch } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
@@ -14,12 +14,11 @@ import { Button, Segmented, cx } from '../../ui/controls'
 import { Dialog, EmptyState, ErrorNote, LoadMore, Notice } from '../../ui/feedback'
 import { IconDownload, IconSearch, IconX } from '../../ui/icons'
 import { BackgroundZipDialog, CsvButton } from './DownloadTools'
+import { CollectionMediaSection } from './CollectionMedia'
 import { CollectionRail } from './CollectionRail'
 import { ActiveFilters, FilterPanel, HorizontalFilterBar, activeFilterCount } from './Filters'
 import { GRID, ProductTile, TileSkeleton, expandColorTiles } from './ProductTile'
 import { QuickView } from './QuickView'
-
-const CollectionMediaSection = lazy(() => import('./CollectionMedia').then((m) => ({ default: m.CollectionMediaSection })))
 
 export const toFilter = toPortalFilter
 
@@ -127,11 +126,7 @@ export function CatalogScreen() {
         </div>
       </div>
 
-      {campaignCollection && (
-        <Suspense fallback={null}>
-          <CollectionMediaSection collection={campaignCollection} />
-        </Suspense>
-      )}
+      {campaignCollection && <CollectionMediaSection collection={campaignCollection} />}
 
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative min-w-0 flex-1 basis-64">
