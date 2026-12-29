@@ -25,8 +25,15 @@ export function CollectionShowcase({
   onSelect: (value: string) => void
 }) {
   const { t, i18n } = useTranslation()
+  const qc = useQueryClient()
   const label = useFacetLabel()
   const visible = collections.slice(0, MAX_RAIL_COLLECTIONS)
+  const warmShowcase = (value: string) => {
+    const nextFilter = toPortalFilter({ collection: [value] })
+    void qc.prefetchInfiniteQuery(portalProductsQuery(nextFilter))
+    void qc.prefetchQuery(facetsQuery(nextFilter))
+    void qc.prefetchQuery(collectionMediaQuery(value))
+  }
   if (!visible.length) return null
   return (
     <ul
@@ -42,6 +49,8 @@ export function CollectionShowcase({
           <li key={c.value}>
             <button
               type="button"
+              onPointerEnter={() => warmShowcase(c.value)}
+              onFocus={() => warmShowcase(c.value)}
               onClick={() => onSelect(c.value)}
               className="group relative block aspect-[4/5] w-full overflow-hidden rounded-[var(--radius-image)] border border-stone-200/80 bg-stone-100 text-left shadow-xs transition-[transform,box-shadow] duration-200 hover:shadow-md focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none active:scale-[0.99]"
             >

@@ -1,6 +1,6 @@
 // Retailer portal server state. Admins get the same data as a preview.
 import { useState } from 'react'
-import { infiniteQueryOptions, keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { infiniteQueryOptions, keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { ApiError, api, rawRequest, req } from '../api/client'
 import { splitCodes } from '../lib/validate'
 import { sinceDays } from '../lib/prefs'
@@ -99,6 +99,49 @@ export const collectionMediaQuery = (collection: string) =>
     staleTime: 60_000,
     retry: false,
   })
+
+/**
+ * Render-as-you-fetch loader helper for the catalogue: starts products, filtered facets,
+ * unfiltered facets (needed to detect single-collection portals) and campaign media in parallel
+ * so campaign media is already in cache on the first paint and never pops in above the grid.
+ */
+export async function prefetchCatalog(
+  qc: QueryClient,
+  search: PortalFilter & { new?: '7' | '30' | '90' },
+  opts: { awaitCampaign?: boolean; timeoutMs?: number } = {},
+): Promise<void> {
+  const filter = toPortalFilter(search)
+  const productsP = qc.prefetchInfiniteQuery(portalProductsQuery(filter))
+  const facetsP = qc.prefetchQuery(facetsQuery(filter))
+  const allFacetsP = qc.ensureQueryData(facetsQuery({})).catch(() => undefined)
+
+  // Explicit single collection: start campaign media right away in parallel with facets.
+  // No collection chosen: once unfiltered facets arrive, prefetch media if there is only one collection.
+  const campaignP =
+    search.collection?.length === 1
+      ? qc.ensureQueryData(collectionMediaQuery(search.collection[0])).catch(() => undefined)
+      : !search.collection?.length
+        ? allFacetsP.then((all) => (all?.collections.length === 1 ? qc.ensureQueryData(collectionMediaQuery(all.collections[0].value)).catch(() => undefined) : undefined))
+        : Promise.resolve(undefined)
+
+  void productsP
+  void facetsP
+
+  if (opts.awaitCampaign === false) return
+
+  const ready = campaignP.then(() => undefined)
+  const timeoutMs = opts.timeoutMs ?? 1500
+  if (timeoutMs <= 0) {
+    await ready
+    return
+  }
+  await Promise.race([
+    ready,
+    new Promise<void>((resolve) => {
+      setTimeout(resolve, timeoutMs)
+    }),
+  ])
+}
 
 /**
  * The selection keys of every article of a filter (for "select all"). `keysOf` names the keys of

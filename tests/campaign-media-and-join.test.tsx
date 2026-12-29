@@ -7,6 +7,7 @@ import { I18nextProvider } from 'react-i18next'
 import i18next from 'i18next'
 import { http, HttpResponse } from 'msw'
 import { initI18n } from '../src/i18n'
+import { collectionMediaQuery, prefetchCatalog } from '../src/queries/portal'
 import { CampaignScreen } from '../src/screens/portal/Campaign'
 import { CatalogScreen } from '../src/screens/portal/Catalog'
 import { CollectionMediaSection } from '../src/screens/portal/CollectionMedia'
@@ -319,6 +320,43 @@ describe('CollectionMediaSection', () => {
     expect(await screen.findByText('SS27 Campaign Film')).toBeInTheDocument()
     expect(screen.getByText('1 film · 1 reel')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /View all/i })).toHaveAttribute('href', '/campaign/SS27%20Drop%201')
+  })
+
+  it('prefetches single-collection and explicit collection campaign media before catalog paints (render-as-you-fetch)', async () => {
+    server.use(
+      http.get('*/admin/api/portal/facets', () =>
+        HttpResponse.json({
+          brands: [],
+          item_types: [],
+          colors: [],
+          seasons: [{ value: 'SS27', count: 70 }],
+          collections: [{ value: 'SS27 Drop 1', count: 70, video_count: 2 }],
+          target_groups: [],
+        }),
+      ),
+      http.get('*/admin/api/portal/products', () => HttpResponse.json({ items: [], total: 0, next_cursor: null })),
+      http.get('*/admin/api/portal/collections/:collection/media', async ({ params }) => {
+        // Simulate campaign media responding slower than products: the loader must still have it ready.
+        await new Promise((r) => setTimeout(r, 40))
+        const col = decodeURIComponent(String(params.collection))
+        return HttpResponse.json({
+          collection: col,
+          items: [{ id: `film-${col}`, kind: 'film', title: `${col} Film`, url: '/media/film.mp4', poster_url: '/media/film.jpg' }],
+        })
+      }),
+    )
+
+    const qc1 = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    await prefetchCatalog(qc1, {}, { awaitCampaign: true })
+    expect(qc1.getQueryData(collectionMediaQuery('SS27 Drop 1').queryKey)).toEqual([
+      expect.objectContaining({ id: 'film-SS27 Drop 1', title: 'SS27 Drop 1 Film' }),
+    ])
+
+    const qc2 = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    await prefetchCatalog(qc2, { collection: ['SS27 Drop 2'] }, { awaitCampaign: true })
+    expect(qc2.getQueryData(collectionMediaQuery('SS27 Drop 2').queryKey)).toEqual([
+      expect.objectContaining({ id: 'film-SS27 Drop 2', title: 'SS27 Drop 2 Film' }),
+    ])
   })
 
   it('keeps /catalog without campaign media when multiple collections exist and none is chosen', async () => {

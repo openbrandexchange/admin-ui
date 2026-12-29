@@ -121,6 +121,15 @@ export const homeRoute = createRoute({
   getParentRoute: () => portalLayout,
   path: '/',
   validateSearch: catalogSearch,
+  loaderDeps: ({ search }) => search,
+  loader: async ({ context, deps }) => {
+    const { prefetchCatalog } = await import('./queries/portal')
+    const hasFilter = Object.values(deps).some((v) => v !== undefined && v !== '')
+    // Warm facets and single-collection campaign media while the reader is on Start so
+    // clicking "Catalog" renders campaign + grid in one frame. Bookmarked /?collection=… URLs
+    // wait for campaign media just like /catalog.
+    await prefetchCatalog(context.queryClient, deps, { awaitCampaign: hasFilter })
+  },
   component: lazyRouteComponent(() => import('./screens/portal/Home'), 'StartScreen'),
 })
 
@@ -129,12 +138,12 @@ export const catalogRoute = createRoute({
   path: 'catalog',
   validateSearch: catalogSearch,
   loaderDeps: ({ search }) => search,
-  loader: ({ context, deps }) => {
-    void import('./queries/portal').then(({ facetsQuery, portalProductsQuery, toPortalFilter }) => {
-      const filter = toPortalFilter(deps)
-      void context.queryClient.prefetchInfiniteQuery(portalProductsQuery(filter))
-      void context.queryClient.prefetchQuery(facetsQuery(filter))
-    })
+  loader: async ({ context, deps }) => {
+    const [{ prefetchCatalog }] = await Promise.all([
+      import('./queries/portal'),
+      import('./screens/portal/CollectionMedia'),
+    ])
+    await prefetchCatalog(context.queryClient, deps, { awaitCampaign: true })
   },
   component: lazyRouteComponent(() => import('./screens/portal/Catalog'), 'CatalogScreen'),
 })
